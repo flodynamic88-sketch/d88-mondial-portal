@@ -78,6 +78,7 @@ const NAV_SECTIONS: NavSection[] = [
     items: [
       { href: "/mercury/clients", label: "Clients" },
       { href: "/mercury/branches", label: "Branches" },
+      { href: "/mercury/branches/by-area", label: "Stores by Area" },
       { href: "/mercury/items", label: "Items" },
       { href: "/mercury/client-branch-links", label: "Client-Branch Links" },
       { href: "/mercury/settings", label: "Settings" },

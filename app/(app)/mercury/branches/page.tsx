@@ -2,6 +2,7 @@
 
 import CrudTable, { CrudColumn } from "@/components/mercury/MercuryCrudTable";
 import type { Branch } from "@/lib/mercury/types";
+import { MERCURY_AREAS } from "@/lib/mercury/types";
 import { useRole } from "@/lib/mercury/RoleContext";
 import { createClient } from "@/lib/mercury/supabase/client";
 
@@ -73,6 +74,12 @@ const columns: CrudColumn<Branch>[] = [
     hideInTable: true,
   },
   { key: "region", label: "Region" },
+  {
+    key: "area",
+    label: "Area (Stores by Area grouping)",
+    type: "select",
+    options: [...MERCURY_AREAS],
+  },
   { key: "province", label: "Province", hideInTable: true },
   { key: "city_municipality", label: "City / Municipality", hideInTable: true },
   { key: "barangay", label: "Barangay", hideInTable: true },
@@ -107,6 +114,7 @@ const emptyRow: Omit<Branch, "id"> = {
   tin: "",
   registered_business_address: "",
   region: "",
+  area: "",
   province: "",
   city_municipality: "",
   barangay: "",

@@ -92,6 +92,9 @@ export interface Branch {
    * to delivery_address if left blank. */
   registered_business_address: string | null;
   region: string | null;
+  /** One of NCR / Luzon North / Luzon South / Visayas / Mindanao — manually
+   * set/corrected per branch, drives the "Stores by Area" grouping. */
+  area: string | null;
   province: string | null;
   city_municipality: string | null;
   barangay: string | null;
@@ -106,6 +109,31 @@ export interface Branch {
   created_at: string;
   updated_at: string;
 }
+
+/** Row of flo.v_stores_by_area — a delivered branch + its delivery stats,
+ * used by the "Stores by Area" page. Only branches with ≥1 actual delivery
+ * (Delivered / Delivered-Late) appear here. */
+export interface StoreByArea {
+  branch_id: string;
+  area: string | null;
+  branch_code: string;
+  retail_chain: string | null;
+  branch_name: string;
+  delivery_address: string | null;
+  region: string | null;
+  province: string | null;
+  city_municipality: string | null;
+  delivery_count: number;
+  last_delivery_date: string | null;
+}
+
+export const MERCURY_AREAS = [
+  "NCR",
+  "Luzon North",
+  "Luzon South",
+  "Visayas",
+  "Mindanao",
+] as const;
 
 export interface ClientBranchLink {
   id: string;
