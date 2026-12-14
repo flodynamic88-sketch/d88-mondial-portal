@@ -150,6 +150,52 @@ export interface RoutePlanTruck {
   area?: string | null;
   /** True when this is a D88-owned in-house truck rather than an external carrier. ADMIN/LOGISTICS_OFFICER only. Masked to false for JMD_PLANNER/JMD_ADMIN, and route_plan_invoices rows linked to such a truck are hidden from those roles entirely -- see 0084_hide_inhouse_truck_from_jmd.sql. */
   is_inhouse: boolean;
+  /** Driver-encoded time the truck left the main office, entered via the Driver Time Log mobile form (0101). Baseline for the office -> first-store travel-time leg. Independent from dispatched_at. */
+  time_left_office: string | null;
+}
+
+/**
+ * Driver-filled time in / time out per store stop (drop_no) on a route plan
+ * truck, captured through the no-login Driver Time Log mobile form (0101).
+ * One row per (route_plan_truck_id, drop_no).
+ */
+export interface RoutePlanDropTime {
+  id: string;
+  route_plan_truck_id: string;
+  drop_no: number;
+  time_in: string | null;
+  time_out: string | null;
+  recorded_by: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+/**
+ * v_route_plan_drop_times_full (0101) -- per-drop dwell time (time spent at
+ * the store) and travel time (gap since the previous drop's time_out, or
+ * since time_left_office for the first drop on that truck), joined with the
+ * store label from route_plan_invoices/invoices.
+ */
+export interface VRoutePlanDropTimeFull {
+  id: string;
+  route_plan_truck_id: string;
+  route_plan_id: string | null;
+  route_date: string;
+  plate_number: string | null;
+  driver_name: string | null;
+  time_left_office: string | null;
+  drop_no: number;
+  store_name: string | null;
+  store_address: string | null;
+  time_in: string | null;
+  time_out: string | null;
+  recorded_by: string | null;
+  /** Minutes spent at the store (time_out - time_in). Null if either is missing. */
+  dwell_minutes: number | null;
+  /** Minutes traveled to reach this stop -- from the previous drop's time_out, or from time_left_office for the first drop. Null if inputs are missing. */
+  travel_minutes: number | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface TruckingRate {

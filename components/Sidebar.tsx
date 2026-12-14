@@ -55,6 +55,21 @@ const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
+    href: "/route-plan/driver-time",
+    label: "Driver Time Log",
+    // Per-store dwell time + travel time summary, sourced from the
+    // no-login Driver Time Log mobile form (migration 0101). Same role set
+    // as Route Plan itself, since it's a read-only lens on the same data.
+    roles: [
+      "ADMIN",
+      "LOGISTICS_OFFICER",
+      "JMD_PLANNER",
+      "LOGISTICS_ASSOCIATE",
+      "GENERAL_MANAGER",
+      "JMD_ADMIN",
+    ],
+  },
+  {
     href: "/deliveries",
     label: "Deliveries Fulfillment",
     roles: ["ADMIN", "LOGISTICS_OFFICER", "LOGISTICS_ASSOCIATE", "GENERAL_MANAGER"],
