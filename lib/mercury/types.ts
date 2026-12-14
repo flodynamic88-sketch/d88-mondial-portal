@@ -935,7 +935,10 @@ export interface StoreVisitLine {
   item_code: string | null;
   item_description: string | null;
 
-  qty: number;
+  /** Stock On Hand — current qty observed on shelf/in-stock at the branch. */
+  qty_soh: number;
+  /** Suggested Order — recommended reorder qty (optional; may be null). */
+  qty_so: number | null;
 
   created_at: string;
   updated_at: string;
@@ -965,7 +968,10 @@ export interface StoreVisitHeaderFull {
   branch_code_current?: string | null;
   branch_name_current?: string | null;
   line_count?: number;
-  total_qty?: number;
+  /** Sum of qty_soh across this header's lines. */
+  total_qty_soh?: number;
+  /** Sum of qty_so across this header's lines. */
+  total_qty_so?: number;
 }
 
 /** Shape returned by v_store_visit_lines_full -- line flattened with its
@@ -981,7 +987,8 @@ export interface StoreVisitLineFull {
   client_name: string | null;
   item_code: string | null;
   item_description: string | null;
-  qty: number;
+  qty_soh: number;
+  qty_so: number | null;
   created_at: string;
   sales_coordinator_name: string;
   visit_date: string;
@@ -995,7 +1002,7 @@ export interface StoreVisitLineFull {
   submitted_via: StoreVisitSubmittedVia;
 }
 
-/** Payload shape for the public.get_store_visit_form_data() RPC, used by
+/** Payload shape for the flo.get_store_visit_form_data() RPC, used by
  * the standalone mobile HTML form to render its Branch dropdown and the
  * flat list of all Clients' SKUs. */
 export interface StoreVisitFormBranch {

@@ -38,7 +38,8 @@ type LineDraft = {
   client_name: string | null;
   item_code: string | null;
   item_description: string | null;
-  qty: number;
+  qty_soh: number;
+  qty_so: number | null;
   _removed?: boolean;
 };
 
@@ -51,7 +52,8 @@ function toDraft(l: StoreVisitLine): LineDraft {
     client_name: l.client_name,
     item_code: l.item_code,
     item_description: l.item_description,
-    qty: l.qty,
+    qty_soh: l.qty_soh,
+    qty_so: l.qty_so,
   };
 }
 
@@ -70,7 +72,8 @@ export default function StoreVisitDetailPage() {
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [lineDrafts, setLineDrafts] = useState<LineDraft[]>([]);
   const [newItemId, setNewItemId] = useState("");
-  const [newQty, setNewQty] = useState("");
+  const [newQtySoh, setNewQtySoh] = useState("");
+  const [newQtySo, setNewQtySo] = useState("");
 
   const [notes, setNotes] = useState("");
 
@@ -130,7 +133,8 @@ export default function StoreVisitDetailPage() {
     setForm((record as unknown as Record<string, unknown>) || {});
     setLineDrafts(lines.map(toDraft));
     setNewItemId("");
-    setNewQty("");
+    setNewQtySoh("");
+    setNewQtySo("");
     setEditing(true);
     setError(null);
   }
@@ -142,10 +146,17 @@ export default function StoreVisitDetailPage() {
     setError(null);
   }
 
-  function updateLineQty(idx: number, qty: string) {
+  function updateLineQtySoh(idx: number, qty: string) {
     if (readOnly) return;
     setLineDrafts((prev) =>
-      prev.map((l, i) => (i === idx ? { ...l, qty: qty === "" ? 0 : Number(qty) } : l))
+      prev.map((l, i) => (i === idx ? { ...l, qty_soh: qty === "" ? 0 : Number(qty) } : l))
+    );
+  }
+
+  function updateLineQtySo(idx: number, qty: string) {
+    if (readOnly) return;
+    setLineDrafts((prev) =>
+      prev.map((l, i) => (i === idx ? { ...l, qty_so: qty === "" ? null : Number(qty) } : l))
     );
   }
 
@@ -175,11 +186,13 @@ export default function StoreVisitDetailPage() {
         client_name: client?.client_name || null,
         item_code: item.item_code,
         item_description: item.item_description,
-        qty: newQty === "" ? 0 : Number(newQty),
+        qty_soh: newQtySoh === "" ? 0 : Number(newQtySoh),
+        qty_so: newQtySo === "" ? null : Number(newQtySo),
       },
     ]);
     setNewItemId("");
-    setNewQty("");
+    setNewQtySoh("");
+    setNewQtySo("");
   }
 
   async function handleSave() {
@@ -225,7 +238,7 @@ export default function StoreVisitDetailPage() {
     for (const l of toUpdate) {
       const { error: updErr } = await supabase
         .schema("flo").from("store_visit_lines")
-        .update({ qty: l.qty, updated_at: new Date().toISOString() })
+        .update({ qty_soh: l.qty_soh, qty_so: l.qty_so, updated_at: new Date().toISOString() })
         .eq("id", l.id as string);
       if (updErr) {
         setSaving(false);
@@ -244,7 +257,8 @@ export default function StoreVisitDetailPage() {
           client_name: l.client_name,
           item_code: l.item_code,
           item_description: l.item_description,
-          qty: l.qty,
+          qty_soh: l.qty_soh,
+          qty_so: l.qty_so,
         }))
       );
       if (insErr) {
@@ -276,9 +290,12 @@ export default function StoreVisitDetailPage() {
   if (!record) return <div className="p-6 text-sm text-gray-400">Store visit not found.</div>;
 
   const visibleDrafts = lineDrafts.filter((l) => !l._removed);
-  const totalQty = editing
-    ? visibleDrafts.reduce((s, l) => s + (l.qty || 0), 0)
-    : lines.reduce((s, l) => s + (l.qty || 0), 0);
+  const totalQtySoh = editing
+    ? visibleDrafts.reduce((s, l) => s + (l.qty_soh || 0), 0)
+    : lines.reduce((s, l) => s + (l.qty_soh || 0), 0);
+  const totalQtySo = editing
+    ? visibleDrafts.reduce((s, l) => s + (l.qty_so || 0), 0)
+    : lines.reduce((s, l) => s + (l.qty_so || 0), 0);
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -444,7 +461,7 @@ export default function StoreVisitDetailPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-gray-700">
             Items Counted ({visibleDrafts.length} line{visibleDrafts.length === 1 ? "" : "s"} &middot;{" "}
-            {totalQty} total qty)
+            {totalQtySoh} total SOH &middot; {totalQtySo} total SO)
           </h2>
         </div>
         <div className="overflow-x-auto">
@@ -454,14 +471,15 @@ export default function StoreVisitDetailPage() {
                 <th>Client</th>
                 <th>Item Code</th>
                 <th>Item Description</th>
-                <th className="text-right">Qty</th>
+                <th className="text-right">SOH</th>
+                <th className="text-right">SO</th>
                 {editing && <th className="text-right">Action</th>}
               </tr>
             </thead>
             <tbody>
               {(editing ? lineDrafts : lines.map(toDraft)).length === 0 ? (
                 <tr>
-                  <td colSpan={editing ? 5 : 4} className="text-center text-gray-400 py-4">
+                  <td colSpan={editing ? 6 : 5} className="text-center text-gray-400 py-4">
                     No items were counted on this visit.
                   </td>
                 </tr>
@@ -475,9 +493,18 @@ export default function StoreVisitDetailPage() {
                       <input
                         type="number"
                         className="input w-24 text-right"
-                        value={l.qty}
+                        value={l.qty_soh}
                         disabled={l._removed}
-                        onChange={(e) => updateLineQty(idx, e.target.value)}
+                        onChange={(e) => updateLineQtySoh(idx, e.target.value)}
+                      />
+                    </td>
+                    <td className="text-right">
+                      <input
+                        type="number"
+                        className="input w-24 text-right"
+                        value={l.qty_so ?? ""}
+                        disabled={l._removed}
+                        onChange={(e) => updateLineQtySo(idx, e.target.value)}
                       />
                     </td>
                     <td className="text-right">
@@ -499,7 +526,8 @@ export default function StoreVisitDetailPage() {
                     <td>{l.client_name || "—"}</td>
                     <td>{l.item_code || "—"}</td>
                     <td>{l.item_description || "—"}</td>
-                    <td className="text-right">{l.qty}</td>
+                    <td className="text-right">{l.qty_soh}</td>
+                    <td className="text-right">{l.qty_so ?? "—"}</td>
                   </tr>
                 ))
               )}
@@ -524,13 +552,22 @@ export default function StoreVisitDetailPage() {
                 })}
               </select>
             </div>
-            <div className="w-28">
-              <div className="label">Qty</div>
+            <div className="w-24">
+              <div className="label">SOH</div>
               <input
                 type="number"
                 className="input"
-                value={newQty}
-                onChange={(e) => setNewQty(e.target.value)}
+                value={newQtySoh}
+                onChange={(e) => setNewQtySoh(e.target.value)}
+              />
+            </div>
+            <div className="w-24">
+              <div className="label">SO</div>
+              <input
+                type="number"
+                className="input"
+                value={newQtySo}
+                onChange={(e) => setNewQtySo(e.target.value)}
               />
             </div>
             <button className="btn-secondary" onClick={addNewLine} disabled={!newItemId}>

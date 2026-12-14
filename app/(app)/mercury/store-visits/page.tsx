@@ -68,7 +68,8 @@ export default function StoreVisitsPage() {
     );
   }, [rows, search]);
 
-  const totalQty = filtered.reduce((s, r) => s + (r.total_qty || 0), 0);
+  const totalQtySoh = filtered.reduce((s, r) => s + (r.total_qty_soh || 0), 0);
+  const totalQtySo = filtered.reduce((s, r) => s + (r.total_qty_so || 0), 0);
 
   return (
     <div className="space-y-4">
@@ -76,8 +77,8 @@ export default function StoreVisitsPage() {
         <div>
           <h1 className="text-xl font-semibold text-gray-900">Store Visits</h1>
           <p className="text-sm text-gray-500">
-            {filtered.length} visit(s) &middot; {totalQty} total qty counted &middot; Sales
-            Coordinator field inventory checks at Mercury (or any) branches.
+            {filtered.length} visit(s) &middot; {totalQtySoh} total SOH &middot; {totalQtySo} total SO
+            &middot; Sales Coordinator field inventory checks at Mercury (or any) branches.
           </p>
         </div>
         <div className="flex gap-2">
@@ -130,7 +131,8 @@ export default function StoreVisitsPage() {
                 <th>Sales Coordinator</th>
                 <th>Branch</th>
                 <th className="text-right">Lines</th>
-                <th className="text-right">Total Qty</th>
+                <th className="text-right">Total SOH</th>
+                <th className="text-right">Total SO</th>
                 <th>Source</th>
                 <th>Actions</th>
               </tr>
@@ -150,7 +152,8 @@ export default function StoreVisitsPage() {
                     {r.branch_name_current || r.branch_name || "—"}
                   </td>
                   <td className="text-right">{r.line_count ?? 0}</td>
-                  <td className="text-right">{r.total_qty ?? 0}</td>
+                  <td className="text-right">{r.total_qty_soh ?? 0}</td>
+                  <td className="text-right">{r.total_qty_so ?? 0}</td>
                   <td>
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${sourceBadgeClass(

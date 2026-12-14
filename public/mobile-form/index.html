@@ -89,8 +89,19 @@
   .sku-vendor { font-weight: 500; text-transform: none; letter-spacing: normal; color: #6b7280; }
   .sku-desc { font-size: 13.5px; color: var(--text); line-height: 1.3; }
   .sku-code { font-size: 11px; color: var(--muted); }
-  .sku-qty { width: 76px; flex-shrink: 0; }
-  .sku-qty input { text-align: center; padding: 8px 4px; }
+  .sku-qty { display: flex; gap: 6px; flex-shrink: 0; }
+  .qty-field { width: 58px; }
+  .qty-field input { text-align: center; padding: 8px 2px; font-size: 13.5px; }
+  .qty-label {
+    display: block;
+    text-align: center;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 2px;
+  }
   .count-pill {
     display: inline-block;
     background: var(--brand);
@@ -226,7 +237,7 @@
           <input type="text" id="skuSearch" placeholder="Search client, item code, or description…" />
         </div>
         <div id="skuList" class="sku-list"></div>
-        <div class="hint" style="margin-top:8px;">Enter the Qty you observed for each SKU. Leave blank / 0 for items not seen — only items with a Qty entered will be submitted.</div>
+        <div class="hint" style="margin-top:8px;">Enter <strong>SOH</strong> (Stock On Hand — what you counted) and/or <strong>SO</strong> (Suggested Order — recommended reorder qty) for each SKU. Leave blank for items not seen — only items with a value entered will be submitted.</div>
       </div>
 
       <div class="card">
@@ -265,7 +276,7 @@
       <h2>Items Counted (<span id="rLineCount"></span>)</h2>
       <table class="receipt-table">
         <thead>
-          <tr><th>Client</th><th>Item</th><th class="qty">Qty</th></tr>
+          <tr><th>Client</th><th>Item</th><th class="qty">SOH</th><th class="qty">SO</th></tr>
         </thead>
         <tbody id="rLines"></tbody>
       </table>
@@ -369,8 +380,9 @@ function renderSkuList(filterText) {
     row.className = "sku-row";
     row.dataset.itemId = i.id;
 
-    const existingQty = qtyMap.get(i.id) || "";
-    if (existingQty) row.classList.add("has-qty");
+    const existingSoh = sohMap.get(i.id) || "";
+    const existingSo = soMap.get(i.id) || "";
+    if (existingSoh || existingSo) row.classList.add("has-qty");
 
     row.innerHTML = `
       <div class="sku-info">
@@ -379,7 +391,14 @@ function renderSkuList(filterText) {
         <div class="sku-code">${i.item_code || ""}</div>
       </div>
       <div class="sku-qty">
-        <input type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${existingQty}" data-item-id="${i.id}" />
+        <div class="qty-field">
+          <span class="qty-label">SOH</span>
+          <input type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${existingSoh}" data-item-id="${i.id}" data-field="soh" />
+        </div>
+        <div class="qty-field">
+          <span class="qty-label">SO</span>
+          <input type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${existingSo}" data-item-id="${i.id}" data-field="so" />
+        </div>
       </div>
     `;
     list.appendChild(row);
@@ -388,27 +407,35 @@ function renderSkuList(filterText) {
   list.querySelectorAll("input[data-item-id]").forEach((input) => {
     input.addEventListener("input", (e) => {
       const id = e.target.dataset.itemId;
+      const field = e.target.dataset.field; // "soh" or "so"
+      const map = field === "so" ? soMap : sohMap;
       const val = e.target.value;
       // 2026-07-31: keep an explicitly-entered "0" (checked, zero stock)
       // distinct from a blank/untouched field (never checked) -- only an
       // empty string or a non-numeric/negative value clears the count.
       const parsed = val === "" ? NaN : parseFloat(val);
       if (val !== "" && !isNaN(parsed) && parsed >= 0) {
-        qtyMap.set(id, val);
-        e.target.closest(".sku-row").classList.add("has-qty");
+        map.set(id, val);
       } else {
-        qtyMap.delete(id);
-        e.target.closest(".sku-row").classList.remove("has-qty");
+        map.delete(id);
+      }
+      const row = e.target.closest(".sku-row");
+      if (sohMap.has(id) || soMap.has(id)) {
+        row.classList.add("has-qty");
+      } else {
+        row.classList.remove("has-qty");
       }
       updateCount();
     });
   });
 }
 
-const qtyMap = new Map(); // item_id -> qty string, persists across search filtering
+const sohMap = new Map(); // item_id -> SOH qty string, persists across search filtering
+const soMap = new Map(); // item_id -> SO (Suggested Order) qty string
 
 function updateCount() {
-  el("qtyCount").textContent = `${qtyMap.size} counted`;
+  const ids = new Set([...sohMap.keys(), ...soMap.keys()]);
+  el("qtyCount").textContent = `${ids.size} counted`;
 }
 
 async function init() {
@@ -455,27 +482,32 @@ el("visitForm").addEventListener("submit", async (e) => {
 
   const lines = [];
   formData.items.forEach((i) => {
-    const qty = qtyMap.get(i.id);
-    // 2026-07-31: qtyMap only ever holds explicitly-entered, valid
+    const soh = sohMap.get(i.id);
+    const so = soMap.get(i.id);
+    // 2026-07-31: sohMap/soMap only ever hold explicitly-entered, valid
     // (>= 0) values now -- so submit whatever is present, including "0",
     // instead of re-filtering with a "> 0" check that used to silently
     // drop zero-qty lines.
-    if (qty !== undefined && qty !== "" && !isNaN(parseFloat(qty))) {
-      lines.push({
+    const hasSoh = soh !== undefined && soh !== "" && !isNaN(parseFloat(soh));
+    const hasSo = so !== undefined && so !== "" && !isNaN(parseFloat(so));
+    if (hasSoh || hasSo) {
+      const line = {
         client_id: i.client_id,
         client_code: i.client_code,
         client_name: i.client_name,
         item_id: i.id,
         item_code: i.item_code,
         item_description: i.item_description,
-        qty: parseFloat(qty),
-      });
+      };
+      if (hasSoh) line.qty_soh = parseFloat(soh);
+      if (hasSo) line.qty_so = parseFloat(so);
+      lines.push(line);
     }
   });
 
   if (lines.length === 0) {
     el("submitError").style.display = "block";
-    el("submitError").textContent = "Please enter a Qty for at least one item.";
+    el("submitError").textContent = "Please enter an SOH or SO value for at least one item.";
     window.scrollTo({ top: el("qtyCount").getBoundingClientRect().top, behavior: "smooth" });
     return;
   }
@@ -529,7 +561,9 @@ function showReceipt(r) {
   tbody.innerHTML = "";
   lines.forEach((l) => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${l.client_name || ""}</td><td>${l.item_code || ""} — ${l.item_description || ""}</td><td class="qty">${l.qty}</td>`;
+    const soh = l.qty_soh !== null && l.qty_soh !== undefined ? l.qty_soh : "—";
+    const so = l.qty_so !== null && l.qty_so !== undefined ? l.qty_so : "—";
+    tr.innerHTML = `<td>${l.client_name || ""}</td><td>${l.item_code || ""} — ${l.item_description || ""}</td><td class="qty">${soh}</td><td class="qty">${so}</td>`;
     tbody.appendChild(tr);
   });
 
@@ -539,7 +573,8 @@ function showReceipt(r) {
 }
 
 el("newVisitBtn").addEventListener("click", () => {
-  qtyMap.clear();
+  sohMap.clear();
+  soMap.clear();
   el("visitForm").reset();
   el("visitDate").value = todayISO();
   el("branchCode").value = "";

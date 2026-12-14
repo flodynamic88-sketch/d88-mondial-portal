@@ -115,7 +115,8 @@ export default function StoreVisitMonitoringPage() {
   }, [filtered]);
 
   const selectedClient = clients.find((c) => c.id === clientId);
-  const totalQtyLatest = latestSnapshot.reduce((s, r) => s + (r.qty || 0), 0);
+  const totalQtySohLatest = latestSnapshot.reduce((s, r) => s + (r.qty_soh || 0), 0);
+  const totalQtySoLatest = latestSnapshot.reduce((s, r) => s + (r.qty_so || 0), 0);
 
   return (
     <div className="space-y-4">
@@ -161,8 +162,8 @@ export default function StoreVisitMonitoringPage() {
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm text-gray-500">
-              {latestSnapshot.length} branch/item combination(s) &middot; {totalQtyLatest} total qty
-              (latest count)
+              {latestSnapshot.length} branch/item combination(s) &middot; {totalQtySohLatest} total SOH
+              &middot; {totalQtySoLatest} total SO (latest count)
             </div>
             <div className="flex gap-2">
               <button
@@ -238,7 +239,8 @@ export default function StoreVisitMonitoringPage() {
                       <th>Branch</th>
                       <th>Item Code</th>
                       <th>Item Description</th>
-                      <th className="text-right">Qty</th>
+                      <th className="text-right">SOH</th>
+                      <th className="text-right">SO</th>
                       <th>Last Counted</th>
                       <th>Sales Coordinator</th>
                     </tr>
@@ -249,7 +251,8 @@ export default function StoreVisitMonitoringPage() {
                         <td>{r.branch_name || "—"}</td>
                         <td>{r.item_code || "—"}</td>
                         <td>{r.item_description || "—"}</td>
-                        <td className="text-right">{r.qty}</td>
+                        <td className="text-right">{r.qty_soh}</td>
+                        <td className="text-right">{r.qty_so ?? "—"}</td>
                         <td>{formatDate(r.visit_date)}</td>
                         <td>{r.sales_coordinator_name}</td>
                       </tr>
@@ -269,7 +272,8 @@ export default function StoreVisitMonitoringPage() {
                     <th>Branch</th>
                     <th>Item Code</th>
                     <th>Item Description</th>
-                    <th className="text-right">Qty</th>
+                    <th className="text-right">SOH</th>
+                    <th className="text-right">SO</th>
                     <th>Sales Coordinator</th>
                   </tr>
                 </thead>
@@ -280,7 +284,8 @@ export default function StoreVisitMonitoringPage() {
                       <td>{r.branch_name || "—"}</td>
                       <td>{r.item_code || "—"}</td>
                       <td>{r.item_description || "—"}</td>
-                      <td className="text-right">{r.qty}</td>
+                      <td className="text-right">{r.qty_soh}</td>
+                      <td className="text-right">{r.qty_so ?? "—"}</td>
                       <td>{r.sales_coordinator_name}</td>
                     </tr>
                   ))}
