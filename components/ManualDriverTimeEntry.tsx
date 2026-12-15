@@ -38,6 +38,7 @@ function toManilaTimestamp(routeDate: string, timeStr: string): string | null {
 interface DropFormState {
   drop_no: number;
   store_name: string | null;
+  store_address: string | null;
   time_in: string;
   time_out: string;
 }
@@ -85,6 +86,7 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
       drops: (truck.drops || []).map((d) => ({
         drop_no: d.drop_no,
         store_name: d.store_name,
+        store_address: d.store_address,
         time_in: isoToManilaTime(d.time_in),
         time_out: isoToManilaTime(d.time_out),
       })),
@@ -262,7 +264,12 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
                               <td className="py-2 pr-4 font-medium text-gray-800">
                                 {d.drop_no}
                               </td>
-                              <td className="py-2 pr-4">{d.store_name || "—"}</td>
+                              <td className="py-2 pr-4">
+                                <div className="font-medium text-gray-800">{d.store_name || "—"}</div>
+                                {d.store_address && (
+                                  <div className="text-xs text-gray-400">{d.store_address}</div>
+                                )}
+                              </td>
                               <td className="py-2 pr-4">
                                 <input
                                   type="time"

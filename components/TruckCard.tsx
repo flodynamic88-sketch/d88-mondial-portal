@@ -231,6 +231,19 @@ export default function TruckCard({
   const [actionError, setActionError] = useState<string | null>(null);
   const [deletingTruck, setDeletingTruck] = useState(false);
   const [removingRowId, setRemovingRowId] = useState<string | null>(null);
+  // Assigned Invoices rows render collapsed by default (one compact line:
+  // drop no, document no, store + address, qty, amount, status) so a truck
+  // with many drops doesn't force a long scroll -- expand a row to reach the
+  // full edit panel (rate, delivery date, reason, actions, etc.).
+  const [expandedRowIds, setExpandedRowIds] = useState<Set<string>>(new Set());
+  const toggleRowExpanded = useCallback((rowId: string) => {
+    setExpandedRowIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowId)) next.delete(rowId);
+      else next.add(rowId);
+      return next;
+    });
+  }, []);
   // Which superseded (Rescheduled for Redelivery) row currently has its
   // reason-select reopened via the "Edit reason" button below -- lets a
   // wrongly-picked Backload reason still be fixed after redelivery has
@@ -1778,9 +1791,68 @@ export default function TruckCard({
                     !row.reason_id &&
                     !!row.invoice_id &&
                     redeliveredInvoiceIds.has(row.invoice_id);
+                  const isExpanded = expandedRowIds.has(row.id);
+                  const rowReason = row.reason_id
+                    ? deliveryReasons.find((r) => r.id === row.reason_id)
+                    : null;
                   return (
                   <div key={row.id} className="rounded-lg border border-gray-200 bg-white p-3">
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
+                    {/* Compact, always-visible summary line -- click to expand the
+                        full edit panel below. Keeps a truck with many drops from
+                        forcing a long scroll while still surfacing the store
+                        address so same-chain branches (e.g. Mercury Drug) are
+                        distinguishable at a glance. */}
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-3 text-left"
+                      onClick={() => toggleRowExpanded(row.id)}
+                    >
+                      <span className="w-14 shrink-0 text-xs text-gray-700">
+                        Drop {row.drop_no ?? "—"}
+                      </span>
+                      <span
+                        className={
+                          "w-24 shrink-0 truncate text-xs font-medium " +
+                          (row.reason_id
+                            ? "text-red-600"
+                            : isRedeliveredInvoice
+                              ? "text-blue-600"
+                              : "text-gray-800")
+                        }
+                      >
+                        {row.invoice?.document_no ?? "—"}
+                        {isRedeliveredInvoice && " ↻"}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-gray-700">
+                        {row.invoice?.company_name_raw ?? "—"}
+                        <span className="ml-1.5 text-gray-400">
+                          {row.delivery_address || row.invoice?.branch_address || ""}
+                        </span>
+                      </span>
+                      <span className="hidden w-16 shrink-0 text-right text-xs text-gray-500 sm:block">
+                        {row.qty_box ?? "—"} box
+                      </span>
+                      <span className="hidden w-24 shrink-0 text-right text-xs text-gray-500 md:block">
+                        {(row.invoice?.amount ?? 0).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                      <span className="shrink-0">
+                        {row.delivered_at ? (
+                          <span className="badge-success">Delivered</span>
+                        ) : rowReason ? (
+                          <span className="badge-warning">{rowReason.label}</span>
+                        ) : row.superseded_at ? (
+                          <span className="badge-info">Redelivery</span>
+                        ) : (
+                          <span className="badge-neutral">Pending</span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs text-gray-400">{isExpanded ? "▲" : "▼"}</span>
+                    </button>
+                    {isExpanded && (
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:grid-cols-3 lg:grid-cols-4 mt-3">
                     <div>
                       <p className="label mb-0.5 text-[10px]">Drop No.</p>
                       {canEditQtyBox ? (
@@ -2290,6 +2362,7 @@ export default function TruckCard({
                       )}
                     </div>
                     </div>
+                    )}
                   </div>
                   );
                 })}
