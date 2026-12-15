@@ -122,6 +122,34 @@
   }
   .drop-card .drop-store { font-size: 14px; font-weight: 700; color: var(--text); margin: 6px 0 2px; }
   .drop-card .drop-address { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .truck-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    background: #f9fbff;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+  }
+  .truck-item:active { background: #eef3ff; border-color: var(--brand); }
+  .truck-item .truck-plate { font-size: 15px; font-weight: 700; color: var(--brand-dark); }
+  .truck-item .truck-meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .refresh-link {
+    display: block;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--brand-dark);
+    font-weight: 600;
+    margin-top: 8px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    text-decoration: underline;
+  }
   /* --- Receipt / confirmation screen --- */
   #routeScreen, #receiptScreen { display: none; }
   .receipt-header { text-align: center; padding: 6px 0 14px; }
@@ -151,21 +179,22 @@
 
 <main>
 
-  <!-- ================= STEP 1: FIND MY ROUTE ================= -->
+  <!-- ================= STEP 1: SELECT YOUR ROUTE ================= -->
   <div id="lookupScreen">
     <div class="card">
-      <h2>Find My Route</h2>
+      <h2>Select Your Route</h2>
       <div class="field">
         <label class="required" for="routeDate">Route Date</label>
         <input type="date" id="routeDate" required />
-      </div>
-      <div class="field">
-        <label class="required" for="plateNumber">Plate Number</label>
-        <input type="text" id="plateNumber" placeholder="e.g. NKH 2668" required autocapitalize="characters" />
-        <div class="hint">Enter the plate number assigned to you on today's Route Plan.</div>
+        <div class="hint">Showing trucks registered on the Route Plan for this date. Tap yours below.</div>
       </div>
       <div id="lookupError" class="error-box" style="display:none;"></div>
-      <button type="button" id="lookupBtn" class="btn btn-primary">Load My Route</button>
+      <div id="truckListLoading" class="loading-box">Loading today's routes…</div>
+      <div id="truckListEmpty" class="empty-box" style="display:none;">
+        No routes registered for this date yet. Please check with your dispatcher.
+      </div>
+      <div id="truckList"></div>
+      <button type="button" id="refreshListBtn" class="refresh-link" style="display:none;">Refresh list</button>
     </div>
   </div>
 
@@ -314,48 +343,65 @@ function formatTimeDisplay(timeStr) {
 
 el("routeDate").value = todayISO();
 
-el("lookupBtn").addEventListener("click", async () => {
-  el("lookupError").style.display = "none";
-
+// Auto-lists every truck/route registered on the Route Plan for the chosen
+// date, via get_route_trucks_for_date(). The driver just taps their own
+// truck -- no plate number typing needed. Re-fetched whenever the route
+// date changes, or when the driver taps "Refresh list".
+async function loadTruckList() {
   const routeDate = el("routeDate").value;
-  const plateNumber = el("plateNumber").value.trim();
+  if (!routeDate) return;
 
-  if (!routeDate || !plateNumber) {
-    el("lookupError").style.display = "block";
-    el("lookupError").textContent = "Please enter both the route date and plate number.";
-    return;
-  }
-
-  const btn = el("lookupBtn");
-  btn.disabled = true;
-  btn.textContent = "Loading…";
+  el("lookupError").style.display = "none";
+  el("truckListEmpty").style.display = "none";
+  el("refreshListBtn").style.display = "none";
+  el("truckList").innerHTML = "";
+  el("truckListLoading").style.display = "block";
 
   try {
-    const result = await rpc("get_driver_route_for_date", {
-      p_route_date: routeDate,
-      p_plate_number: plateNumber,
-    });
+    const trucks = await rpc("get_route_trucks_for_date", { p_route_date: routeDate });
+    el("truckListLoading").style.display = "none";
+    el("refreshListBtn").style.display = "block";
 
-    if (!result || result.found === false) {
-      el("lookupError").style.display = "block";
-      el("lookupError").textContent =
-        "No route plan found for that plate number on this date. Please confirm the date/plate with your dispatcher.";
+    if (!trucks || trucks.length === 0) {
+      el("truckListEmpty").style.display = "block";
       return;
     }
 
-    currentRoute = result;
-    renderRouteScreen(result);
-    el("lookupScreen").style.display = "none";
-    el("routeScreen").style.display = "block";
-    window.scrollTo({ top: 0 });
+    renderTruckList(trucks);
   } catch (err) {
+    el("truckListLoading").style.display = "none";
+    el("refreshListBtn").style.display = "block";
     el("lookupError").style.display = "block";
-    el("lookupError").textContent = "Failed to load your route (" + err.message + ").";
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Load My Route";
+    el("lookupError").textContent = "Failed to load today's routes (" + err.message + ").";
   }
-});
+}
+
+function renderTruckList(trucks) {
+  const list = el("truckList");
+  list.innerHTML = "";
+  trucks.forEach((truck) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "truck-item";
+    const stopCount = (truck.drops || []).length;
+    btn.innerHTML = `
+      <div class="truck-plate">${truck.plate_number || "—"}</div>
+      <div class="truck-meta">${truck.driver_name || "No driver name on file"} · ${stopCount} store stop${stopCount === 1 ? "" : "s"}${truck.label ? " · " + truck.label : ""}</div>
+    `;
+    btn.addEventListener("click", () => {
+      currentRoute = truck;
+      renderRouteScreen(truck);
+      el("lookupScreen").style.display = "none";
+      el("routeScreen").style.display = "block";
+      window.scrollTo({ top: 0 });
+    });
+    list.appendChild(btn);
+  });
+}
+
+el("routeDate").addEventListener("change", loadTruckList);
+el("refreshListBtn").addEventListener("click", loadTruckList);
+loadTruckList();
 
 function renderRouteScreen(route) {
   el("routeHeading").textContent = `Route — ${route.plate_number || ""} (${route.route_date || ""})`;
@@ -464,11 +510,11 @@ function showReceipt(r) {
 el("newLogBtn").addEventListener("click", () => {
   currentRoute = null;
   el("timeForm").reset();
-  el("plateNumber").value = "";
   el("routeDate").value = todayISO();
   el("receiptScreen").style.display = "none";
   el("lookupScreen").style.display = "block";
   window.scrollTo({ top: 0 });
+  loadTruckList();
 });
 </script>
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import RequireRole from "@/components/RequireRole";
+import ManualDriverTimeEntry from "@/components/ManualDriverTimeEntry";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import type { VRoutePlanDropTimeFull } from "@/types/database";
@@ -153,6 +154,8 @@ export default function DriverTimeLogPage() {
             </p>
           </div>
         </div>
+
+        <ManualDriverTimeEntry onSaved={load} />
 
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="card">

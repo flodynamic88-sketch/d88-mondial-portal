@@ -198,6 +198,33 @@ export interface VRoutePlanDropTimeFull {
   updated_at: string | null;
 }
 
+/**
+ * One store stop (drop) as returned inside get_route_trucks_for_date() /
+ * get_driver_route_for_date()'s jsonb 'drops' array.
+ */
+export interface DriverRouteDrop {
+  drop_no: number;
+  store_name: string | null;
+  store_address: string | null;
+  time_in: string | null;
+  time_out: string | null;
+}
+
+/**
+ * One route_plan_trucks row as returned by get_route_trucks_for_date(),
+ * used both by the no-login mobile form's auto truck-list and the portal's
+ * manual-entry picker (see 0102_driver_time_route_list.sql).
+ */
+export interface DriverRouteTruck {
+  truck_id: string;
+  plate_number: string | null;
+  driver_name: string | null;
+  route_date: string;
+  label: string | null;
+  time_left_office: string | null;
+  drops: DriverRouteDrop[];
+}
+
 export interface TruckingRate {
   id: string;
   destination: string;
@@ -855,6 +882,26 @@ export interface Database {
       generate_mondial_billing_statement: {
         Args: { p_period_start: string; p_period_end: string };
         Returns: string;
+      };
+      get_route_trucks_for_date: {
+        Args: { p_route_date: string };
+        Returns: DriverRouteTruck[];
+      };
+      submit_driver_drop_times: {
+        Args: {
+          p_truck_id: string;
+          p_time_left_office: string | null;
+          p_recorded_by: string | null;
+          p_drops: { drop_no: number; time_in: string | null; time_out: string | null }[];
+        };
+        Returns: {
+          truck_id: string;
+          plate_number: string | null;
+          driver_name: string | null;
+          route_date: string;
+          time_left_office: string | null;
+          drops: { drop_no: number; time_in: string | null; time_out: string | null }[];
+        };
       };
     };
   };
