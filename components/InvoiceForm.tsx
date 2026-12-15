@@ -23,6 +23,8 @@ interface FormState {
   remarks: string;
 }
 
+type MercuryLookupStatus = "idle" | "searching" | "found" | "not_found" | "error";
+
 function emptyForm(): FormState {
   return {
     documentNo: "",
@@ -44,9 +46,53 @@ export default function InvoiceForm({ category, onSaved }: InvoiceFormProps) {
   const [feedback, setFeedback] = useState<
     { type: "success" | "error"; message: string } | null
   >(null);
+  const [mercuryLookup, setMercuryLookup] = useState<MercuryLookupStatus>("idle");
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  // FLO-Principal only: on leaving the Document No. field, auto-fill the
+  // Retail Chain/Account, Branch/Store Address, and Amount from the matching
+  // Mercury delivery record (flo.delivery_headers/lines), so the encoder only
+  // has to type the invoice number once instead of retyping what was already
+  // captured in Mercury. Document No., Posting Date, Month, Remarks, and Save
+  // stay fully manual.
+  async function lookupMercuryDelivery() {
+    const documentNo = form.documentNo.trim();
+    if (category !== "FLO_PRINCIPAL" || !documentNo) return;
+
+    setMercuryLookup("searching");
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc(
+        "get_flo_principal_delivery_lookup",
+        { p_document_no: documentNo }
+      );
+
+      if (error) {
+        setMercuryLookup("error");
+        return;
+      }
+
+      const row = Array.isArray(data) ? data[0] : null;
+      if (!row) {
+        setMercuryLookup("not_found");
+        return;
+      }
+
+      setForm((prev) => ({
+        ...prev,
+        companyName: row.retail_chain_account ?? prev.companyName,
+        companyId: null,
+        branchAddress: row.branch_address ?? prev.branchAddress,
+        amount:
+          row.total_amount != null ? String(row.total_amount) : prev.amount,
+      }));
+      setMercuryLookup("found");
+    } catch {
+      setMercuryLookup("error");
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -102,6 +148,7 @@ export default function InvoiceForm({ category, onSaved }: InvoiceFormProps) {
       } else {
         setFeedback({ type: "success", message: `Invoice ${form.documentNo} encoded successfully.` });
         setForm(emptyForm());
+        setMercuryLookup("idle");
         onSaved?.();
       }
     } catch {
@@ -127,9 +174,35 @@ export default function InvoiceForm({ category, onSaved }: InvoiceFormProps) {
             type="text"
             className="input"
             value={form.documentNo}
-            onChange={(e) => update("documentNo", e.target.value)}
+            onChange={(e) => {
+              update("documentNo", e.target.value);
+              if (mercuryLookup !== "idle") setMercuryLookup("idle");
+            }}
+            onBlur={() => {
+              if (category === "FLO_PRINCIPAL") lookupMercuryDelivery();
+            }}
             required
           />
+          {category === "FLO_PRINCIPAL" && mercuryLookup !== "idle" && (
+            <p
+              className={`mt-1 text-xs ${
+                mercuryLookup === "found"
+                  ? "text-green-600"
+                  : mercuryLookup === "searching"
+                  ? "text-gray-400"
+                  : "text-amber-600"
+              }`}
+            >
+              {mercuryLookup === "searching" &&
+                "Searching Mercury delivery records…"}
+              {mercuryLookup === "found" &&
+                "Auto-filled from the Mercury delivery record."}
+              {mercuryLookup === "not_found" &&
+                "No matching Mercury delivery found — encode manually."}
+              {mercuryLookup === "error" &&
+                "Could not look up Mercury delivery record — encode manually."}
+            </p>
+          )}
         </div>
 
         <div>

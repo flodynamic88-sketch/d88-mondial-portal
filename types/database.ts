@@ -903,6 +903,15 @@ export interface Database {
           drops: { drop_no: number; time_in: string | null; time_out: string | null }[];
         };
       };
+      get_flo_principal_delivery_lookup: {
+        Args: { p_document_no: string };
+        Returns: {
+          invoice_number: string;
+          retail_chain_account: string;
+          branch_address: string | null;
+          total_amount: number;
+        }[];
+      };
     };
   };
 }
