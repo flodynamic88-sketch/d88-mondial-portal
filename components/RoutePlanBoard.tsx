@@ -41,6 +41,12 @@ export default function RoutePlanBoard() {
   const [loadingPlans, setLoadingPlans] = useState(true);
   const [plansError, setPlansError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Default view is "most recent 50 plans" (see below), which silently drops
+  // older months once 50+ plans pile up since October -- August/September
+  // plans are still in the DB, they just fall outside that window. This lets
+  // staff explicitly pick an older month to browse instead of being limited
+  // to whatever happens to fit in the most-recent-50 cutoff.
+  const [monthFilter, setMonthFilter] = useState(""); // "" = default recent view, else "YYYY-MM"
 
   const [routeDateInput, setRouteDateInput] = useState("");
   const [labelInput, setLabelInput] = useState("");
@@ -93,12 +99,27 @@ export default function RoutePlanBoard() {
     setPlansError(null);
     try {
       const supabase = createClient();
-      const { data, error } = await supabase
-        .from("route_plans")
-        .select("*")
+      let query = supabase.from("route_plans").select("*");
+
+      if (monthFilter) {
+        // monthFilter is "YYYY-MM" from the <input type="month">. Bound the
+        // query to that calendar month instead of relying on a row-count
+        // cutoff, so older months stay reachable no matter how many plans
+        // accumulate in between.
+        const [y, m] = monthFilter.split("-").map(Number);
+        const from = `${monthFilter}-01`;
+        const nextMonth = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+        query = query.gte("route_date", from).lt("route_date", nextMonth);
+      } else {
+        // Default view: most recent 50 plans. Fine for day-to-day use since
+        // it always covers "now", but a month filter is required to reach
+        // anything older once 50+ plans accumulate.
+        query = query.limit(50);
+      }
+
+      const { data, error } = await query
         .order("route_date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .limit(50);
+        .order("created_at", { ascending: false });
 
       if (error) {
         setPlansError("Could not load route plans. Connect a Supabase project to see live data.");
@@ -106,13 +127,30 @@ export default function RoutePlanBoard() {
         return;
       }
 
-      const plans = data ?? [];
+      let plans = data ?? [];
+
+      // If the plan we need to keep selected (e.g. just-created, just-edited,
+      // or a realtime update to the currently open plan) fell outside the
+      // active month filter -- most commonly because its route_date was just
+      // edited into a different month -- fetch it directly so the right-hand
+      // panel doesn't go blank even though it's not in the filtered list.
+      if (selectAfter && !plans.some((p) => p.id === selectAfter)) {
+        const { data: single } = await supabase
+          .from("route_plans")
+          .select("*")
+          .eq("id", selectAfter)
+          .maybeSingle();
+        if (single) plans = [single, ...plans];
+      }
+
       setRoutePlans(plans);
       if (selectAfter) {
         setSelectedId(selectAfter);
       } else {
         const fromLink = planIdParam && plans.some((p) => p.id === planIdParam) ? planIdParam : null;
-        setSelectedId((prev) => prev ?? fromLink ?? (plans.length > 0 ? plans[0].id : null));
+        setSelectedId((prev) =>
+          prev && plans.some((p) => p.id === prev) ? prev : fromLink ?? (plans.length > 0 ? plans[0].id : null)
+        );
       }
     } catch {
       setPlansError("Could not load route plans. Connect a Supabase project to see live data.");
@@ -660,14 +698,41 @@ export default function RoutePlanBoard() {
           )}
 
           <div className={canManagePlans ? "mt-6" : ""}>
-            <h2 className="text-sm font-semibold text-gray-700">Existing Route Plans</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-gray-700">Existing Route Plans</h2>
+              {monthFilter && (
+                <button
+                  type="button"
+                  onClick={() => setMonthFilter("")}
+                  className="text-xs font-medium text-brand-700 hover:underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="mt-2">
+              <label className="label text-xs">Jump to month</label>
+              <input
+                type="month"
+                className="input"
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+              />
+              <p className="mt-1 text-xs text-gray-400">
+                {monthFilter
+                  ? "Showing all route plans for this month."
+                  : "Showing the 50 most recent plans. Pick a month above to see older plans."}
+              </p>
+            </div>
             <div className="mt-2 max-h-96 space-y-1 overflow-y-auto">
               {loadingPlans && <p className="text-sm text-gray-400">Loading…</p>}
               {!loadingPlans && plansError && (
                 <p className="text-sm text-gray-400">{plansError}</p>
               )}
               {!loadingPlans && !plansError && routePlans.length === 0 && (
-                <p className="text-sm text-gray-400">No route plans yet.</p>
+                <p className="text-sm text-gray-400">
+                  {monthFilter ? "No route plans for this month." : "No route plans yet."}
+                </p>
               )}
               {!loadingPlans &&
                 !plansError &&
