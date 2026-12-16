@@ -421,6 +421,22 @@ export default function PrintDayDeliveryRoutePage() {
                                             </div>
                                           ))}
                                         </div>
+                                        {/* Filled in by hand on arrival/departure at this store --
+                                            one Time In / Time Out per stop, not per invoice. */}
+                                        <div className="mt-1.5 flex items-center gap-4 text-[10px] text-gray-500">
+                                          <span className="whitespace-nowrap">
+                                            Time In:{" "}
+                                            <span className="inline-block w-16 border-b border-gray-400">
+                                              &nbsp;
+                                            </span>
+                                          </span>
+                                          <span className="whitespace-nowrap">
+                                            Time Out:{" "}
+                                            <span className="inline-block w-16 border-b border-gray-400">
+                                              &nbsp;
+                                            </span>
+                                          </span>
+                                        </div>
                                       </div>
                                     </td>
                                   </tr>

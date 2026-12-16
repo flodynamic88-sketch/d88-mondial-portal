@@ -261,6 +261,12 @@ export default function PrintTruckItineraryPage() {
                             <th className="w-16 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
                               Cut-Off
                             </th>
+                            <th className="w-16 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
+                              Time In
+                            </th>
+                            <th className="w-16 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
+                              Time Out
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -308,6 +314,12 @@ export default function PrintTruckItineraryPage() {
                                 <td className="border-t border-gray-200 px-2 py-1.5 text-center text-gray-300">
                                   &nbsp;
                                 </td>
+                                <td className="border-t border-gray-200 px-2 py-1.5 text-center text-gray-300">
+                                  &nbsp;
+                                </td>
+                                <td className="border-t border-gray-200 px-2 py-1.5 text-center text-gray-300">
+                                  &nbsp;
+                                </td>
                               </tr>
                             );
                           })}
@@ -324,7 +336,7 @@ export default function PrintTruckItineraryPage() {
                               {totalPlannedBoxes}
                             </td>
                             <td
-                              colSpan={2}
+                              colSpan={4}
                               className="border-t-2 border-brand-900 px-2 py-2 text-center text-[10px] font-normal text-brand-100"
                             >
                               {rows.length} invoice{rows.length === 1 ? "" : "s"}
