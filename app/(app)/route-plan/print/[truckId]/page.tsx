@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getAppSetting, LOGO_SETTING_KEY } from "@/lib/appSettings";
 import { buildGoogleMapsRouteUrl, buildQrCodeUrl } from "@/lib/googleMapsRoute";
+import { buildPrintableRouteMap, type RouteMapResult } from "@/lib/routeMap";
 import type { RoutePlan, RoutePlanTruck, RoutePlanInvoice, Invoice } from "@/types/database";
 
 interface ItineraryRow extends RoutePlanInvoice {
@@ -29,6 +30,8 @@ export default function PrintTruckItineraryPage() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [routeMap, setRouteMap] = useState<RouteMapResult | null>(null);
+  const [routeMapLoading, setRouteMapLoading] = useState(false);
 
   useEffect(() => {
     if (!truckId) return;
@@ -124,15 +127,41 @@ export default function PrintTruckItineraryPage() {
     return groups;
   }, [rows]);
 
-  // Drive-to route, in the exact drop order planned on the Route Plan board
-  // (never reordered/optimized) -- drop 1 is the route's starting point,
-  // the last drop its destination, everything between an ordered waypoint.
-  const mapsUrl = useMemo(() => {
-    const addresses = dropGroups.map(
-      (g) => g.rows[0]?.delivery_address || g.rows[0]?.invoice?.branch_address || ""
-    );
-    return buildGoogleMapsRouteUrl(addresses);
-  }, [dropGroups]);
+  // Stop addresses in the exact drop order planned on the Route Plan board
+  // -- drop 1 is the route's starting point, the last drop its
+  // destination, everything between an ordered waypoint. Never reordered.
+  const dropAddresses = useMemo(
+    () =>
+      dropGroups.map(
+        (g) => g.rows[0]?.delivery_address || g.rows[0]?.invoice?.branch_address || ""
+      ),
+    [dropGroups]
+  );
+
+  const mapsUrl = useMemo(() => buildGoogleMapsRouteUrl(dropAddresses), [dropAddresses]);
+
+  // Printable static map (no API key, actually embeds in the printed page
+  // unlike the Google Maps link above, which only opens on a screen).
+  useEffect(() => {
+    const addresses = dropAddresses.filter(Boolean);
+    if (addresses.length === 0) {
+      setRouteMap(null);
+      return;
+    }
+    let cancelled = false;
+    setRouteMapLoading(true);
+    buildPrintableRouteMap(addresses)
+      .then((result) => {
+        if (!cancelled) setRouteMap(result);
+      })
+      .finally(() => {
+        if (!cancelled) setRouteMapLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dropAddresses.join("|")]);
 
   if (loading) {
     return <p className="p-8 text-sm text-gray-400">Loading…</p>;
@@ -253,6 +282,51 @@ export default function PrintTruckItineraryPage() {
                 </div>
               </td>
             </tr>
+
+            {/* Printable route map -- an actual map image (markers + road
+                path), not just a link/QR, so it appears directly on the
+                printed page/PDF. Renders nothing if the stops couldn't be
+                geocoded yet (e.g. printed before the async lookup finishes)
+                rather than leaving a blank box. */}
+            {routeMap?.imageUrl && (
+              <tr className="print:break-inside-avoid">
+                <td className="p-0">
+                  <div className="bg-gray-50 px-10 pt-6 print:px-5 print:pt-3">
+                    <div className="overflow-hidden rounded-xl border border-gray-200 shadow-card">
+                      <div className="flex items-center justify-between bg-brand-700 px-4 py-2 text-white">
+                        <p className="text-xs font-semibold uppercase tracking-wide">Route Map</p>
+                        <p className="text-xs">
+                          {routeMap.distanceKm != null && routeMap.durationMin != null
+                            ? `Approx. ${routeMap.distanceKm.toFixed(1)} km · ${Math.round(
+                                routeMap.durationMin
+                              )} min`
+                            : ""}
+                        </p>
+                      </div>
+                      <img
+                        src={routeMap.imageUrl}
+                        alt="Route map showing numbered drops and road path"
+                        className="block w-full"
+                      />
+                      {routeMap.unresolvedCount > 0 && (
+                        <p className="bg-white px-4 py-1.5 text-[10px] text-gray-500">
+                          Note: {routeMap.unresolvedCount} stop(s) could not be mapped.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            )}
+            {!routeMap?.imageUrl && routeMapLoading && (
+              <tr className="no-print">
+                <td className="p-0">
+                  <div className="bg-gray-50 px-10 pt-6 print:px-5 print:pt-3">
+                    <p className="text-xs text-gray-400">Loading route map…</p>
+                  </div>
+                </td>
+              </tr>
+            )}
 
             {/* Summary table -- one row per drop/store, mirroring the
                 carrier's own itinerary sheet: Store, Address and Merchandiser

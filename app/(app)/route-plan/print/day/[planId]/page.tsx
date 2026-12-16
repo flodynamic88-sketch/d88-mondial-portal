@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import { getAppSetting, LOGO_SETTING_KEY } from "@/lib/appSettings";
 import { buildGoogleMapsRouteUrl, buildQrCodeUrl } from "@/lib/googleMapsRoute";
+import { buildPrintableRouteMap, type RouteMapResult } from "@/lib/routeMap";
 import type { RoutePlan, RoutePlanTruck, RoutePlanInvoice, Invoice } from "@/types/database";
 
 interface StopRow extends RoutePlanInvoice {
@@ -36,6 +37,13 @@ export default function PrintDayDeliveryRoutePage() {
 
   const reportRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
+
+  // Printable static route map per truck (no API key, actually embeds in
+  // the printed page/PDF -- unlike the Google Maps link/QR below, which
+  // only opens on a screen). Fetched one truck at a time (sharing routeMap's
+  // module-level geocode cache) once this day's stops have loaded.
+  const [routeMapsByTruck, setRouteMapsByTruck] = useState<Record<string, RouteMapResult>>({});
+  const [routeMapsLoading, setRouteMapsLoading] = useState(false);
 
   useEffect(() => {
     if (!planId) return;
@@ -165,6 +173,38 @@ export default function PrintDayDeliveryRoutePage() {
     );
     return buildGoogleMapsRouteUrl(addresses);
   }
+
+  // Fetch each truck's printable route map once this day's stops are
+  // loaded -- one truck at a time (not in parallel) so they share routeMap's
+  // module-level geocode cache and respect Nominatim's rate limit, updating
+  // state as each truck resolves so earlier trucks render while later ones
+  // are still loading.
+  const truckIdsKey = orderedTrucks.map((t) => t.id).join(",");
+  const stopsKey = Object.keys(stopsByTruck).join(",");
+  useEffect(() => {
+    if (orderedTrucks.length === 0) return;
+    let cancelled = false;
+    setRouteMapsLoading(true);
+    (async () => {
+      for (const truck of orderedTrucks) {
+        if (cancelled) return;
+        const addresses = groupStopsByDrop(stopsByTruck[truck.id] ?? [])
+          .map((g) => g.rows[0]?.delivery_address || g.rows[0]?.invoice?.branch_address || "")
+          .filter(Boolean);
+        if (addresses.length === 0) continue;
+        const result = await buildPrintableRouteMap(addresses);
+        if (!cancelled) {
+          setRouteMapsByTruck((prev) => ({ ...prev, [truck.id]: result }));
+        }
+      }
+    })().finally(() => {
+      if (!cancelled) setRouteMapsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [truckIdsKey, stopsKey]);
 
   async function handleContactBlur(truckId: string) {
     if (!canEditContact) return;
@@ -489,6 +529,42 @@ export default function PrintDayDeliveryRoutePage() {
                             </tbody>
                           </table>
                         </div>
+
+                        {/* Printable route map -- an actual map image
+                            (markers + road path), not just the link/QR
+                            above, so it prints directly with the page. */}
+                        {routeMapsByTruck[truck.id]?.imageUrl && (
+                          <div className="border-t border-gray-100 px-5 py-4 print:break-inside-avoid print:px-3 print:py-2">
+                            <div className="flex items-center justify-between">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+                                Route Map
+                              </p>
+                              {routeMapsByTruck[truck.id]?.distanceKm != null &&
+                                routeMapsByTruck[truck.id]?.durationMin != null && (
+                                  <p className="text-[10px] text-gray-500">
+                                    Approx. {routeMapsByTruck[truck.id]!.distanceKm!.toFixed(1)} km ·{" "}
+                                    {Math.round(routeMapsByTruck[truck.id]!.durationMin!)} min
+                                  </p>
+                                )}
+                            </div>
+                            <img
+                              src={routeMapsByTruck[truck.id]!.imageUrl!}
+                              alt="Route map showing numbered drops and road path"
+                              className="mt-1.5 block w-full rounded-md border border-gray-200"
+                            />
+                            {(routeMapsByTruck[truck.id]?.unresolvedCount ?? 0) > 0 && (
+                              <p className="mt-1 text-[9px] text-gray-400">
+                                Note: {routeMapsByTruck[truck.id]!.unresolvedCount} stop(s) could not be
+                                mapped.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {!routeMapsByTruck[truck.id]?.imageUrl && routeMapsLoading && (
+                          <div className="no-print border-t border-gray-100 px-5 py-2">
+                            <p className="text-[10px] text-gray-400">Loading route map…</p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>
