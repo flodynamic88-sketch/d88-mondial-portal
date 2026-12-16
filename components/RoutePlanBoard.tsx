@@ -158,7 +158,7 @@ export default function RoutePlanBoard() {
     } finally {
       setLoadingPlans(false);
     }
-  }, [planIdParam]);
+  }, [planIdParam, monthFilter]);
 
   useEffect(() => {
     loadRoutePlans();
