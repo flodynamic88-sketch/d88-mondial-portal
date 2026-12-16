@@ -8,6 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
 import { findOrCreateDeliveryReason } from "@/lib/invoiceHelpers";
 import { ensureVarianceLog } from "@/lib/varianceLog";
+import { buildGoogleMapsRouteUrl } from "@/lib/googleMapsRoute";
 import type {
   RoutePlanTruck,
   RoutePlanInvoice,
@@ -1257,6 +1258,20 @@ export default function TruckCard({
   const effectiveGroups =
     displayGroups.length > 0 ? displayGroups : [{ dropNo: 1, rows: [] as AssignedInvoiceRow[] }];
 
+  // Drive-to route for this truck, in the exact drop order planned here on
+  // the board (never reordered/optimized) -- drop 1 is the route's starting
+  // point, the last drop its destination, everything between an ordered
+  // waypoint. Excludes the trailing "unassigned" group (dropNo === null),
+  // since those stops haven't been placed in the route sequence yet.
+  const mapsUrl = buildGoogleMapsRouteUrl(
+    effectiveGroups
+      .filter((g) => g.dropNo !== null)
+      .map((g) => {
+        const firstRow = g.rows[0];
+        return firstRow?.delivery_address || firstRow?.invoice?.branch_address || "";
+      })
+  );
+
   return (
     <>
       <div className={`card ${isConvoy ? "ml-6 bg-gray-50/60" : ""}`}>
@@ -1318,6 +1333,17 @@ export default function TruckCard({
             >
               Print
             </a>
+            {mapsUrl && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tab-button tab-button-inactive whitespace-nowrap text-xs"
+                title="Open this truck's planned route (in drop order) on Google Maps"
+              >
+                View Route
+              </a>
+            )}
             {canEditTruckDetails && !editingDetails && (
               <button
                 type="button"

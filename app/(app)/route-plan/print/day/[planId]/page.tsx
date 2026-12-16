@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/components/AuthProvider";
 import { getAppSetting, LOGO_SETTING_KEY } from "@/lib/appSettings";
+import { buildGoogleMapsRouteUrl, buildQrCodeUrl } from "@/lib/googleMapsRoute";
 import type { RoutePlan, RoutePlanTruck, RoutePlanInvoice, Invoice } from "@/types/database";
 
 interface StopRow extends RoutePlanInvoice {
@@ -154,6 +155,17 @@ export default function PrintDayDeliveryRoutePage() {
     return groups;
   }
 
+  // Drive-to route for one truck, in the exact drop order planned on the
+  // Route Plan board (never reordered/optimized) -- the first drop is the
+  // route's starting point, the last its destination, everything between
+  // an ordered waypoint.
+  function buildTruckMapsUrl(stops: StopRow[]) {
+    const addresses = groupStopsByDrop(stops).map(
+      (g) => g.rows[0]?.delivery_address || g.rows[0]?.invoice?.branch_address || ""
+    );
+    return buildGoogleMapsRouteUrl(addresses);
+  }
+
   async function handleContactBlur(truckId: string) {
     if (!canEditContact) return;
     const truck = trucks.find((t) => t.id === truckId);
@@ -297,6 +309,7 @@ export default function PrintDayDeliveryRoutePage() {
               const stops = stopsByTruck[truck.id] ?? [];
               const helpers = [truck.helper1_name, truck.helper2_name].filter(Boolean).join(" / ");
               const truckDetails = [truck.carrier, truck.plate_number].filter(Boolean).join(" · ");
+              const truckMapsUrl = buildTruckMapsUrl(stops);
 
               return (
                 <tr key={truck.id} className="print:break-inside-avoid">
@@ -304,12 +317,34 @@ export default function PrintDayDeliveryRoutePage() {
                     <div className="bg-gray-50 px-8 pt-6 print:px-4 print:pt-2">
                       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-card">
                         <div className="flex items-center justify-between border-b border-gray-100 bg-brand-50/70 px-5 py-3 print:px-3 print:py-1.5">
-                          <span className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
-                            {truckLabelById[truck.id] ?? "Truck"}
-                          </span>
-                          <span className="text-xs font-medium text-gray-400">
-                            {stops.length} stop{stops.length === 1 ? "" : "s"}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-2 rounded-full bg-brand-600 px-3 py-1 text-xs font-bold uppercase tracking-wide text-white">
+                              {truckLabelById[truck.id] ?? "Truck"}
+                            </span>
+                            {truckMapsUrl && (
+                              <a
+                                href={truckMapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="no-print inline-flex items-center rounded-full border border-brand-200 px-3 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50"
+                                title="Open this truck's planned route (in drop order) on Google Maps"
+                              >
+                                View Route on Google Maps
+                              </a>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            {truckMapsUrl && (
+                              <img
+                                src={buildQrCodeUrl(truckMapsUrl, 48)}
+                                alt="Scan to view route on Google Maps"
+                                className="h-[48px] w-[48px] rounded border border-gray-200"
+                              />
+                            )}
+                            <span className="text-xs font-medium text-gray-400">
+                              {stops.length} stop{stops.length === 1 ? "" : "s"}
+                            </span>
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4 px-5 py-4 sm:grid-cols-4 print:gap-2 print:px-3 print:py-2">

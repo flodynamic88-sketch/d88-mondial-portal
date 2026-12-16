@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getAppSetting, LOGO_SETTING_KEY } from "@/lib/appSettings";
+import { buildGoogleMapsRouteUrl, buildQrCodeUrl } from "@/lib/googleMapsRoute";
 import type { RoutePlan, RoutePlanTruck, RoutePlanInvoice, Invoice } from "@/types/database";
 
 interface ItineraryRow extends RoutePlanInvoice {
@@ -123,6 +124,16 @@ export default function PrintTruckItineraryPage() {
     return groups;
   }, [rows]);
 
+  // Drive-to route, in the exact drop order planned on the Route Plan board
+  // (never reordered/optimized) -- drop 1 is the route's starting point,
+  // the last drop its destination, everything between an ordered waypoint.
+  const mapsUrl = useMemo(() => {
+    const addresses = dropGroups.map(
+      (g) => g.rows[0]?.delivery_address || g.rows[0]?.invoice?.branch_address || ""
+    );
+    return buildGoogleMapsRouteUrl(addresses);
+  }, [dropGroups]);
+
   if (loading) {
     return <p className="p-8 text-sm text-gray-400">Loading…</p>;
   }
@@ -153,7 +164,18 @@ export default function PrintTruckItineraryPage() {
         }
       `}</style>
 
-      <div className="no-print mb-4 flex justify-end">
+      <div className="no-print mb-4 flex justify-end gap-2">
+        {mapsUrl && (
+          <a
+            href={mapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="tab-button tab-button-inactive whitespace-nowrap"
+            title="Open this truck's planned route (in drop order) on Google Maps"
+          >
+            View Route on Google Maps
+          </a>
+        )}
         <button type="button" className="btn-primary" onClick={() => window.print()}>
           Print / Save as PDF
         </button>
@@ -174,14 +196,28 @@ export default function PrintTruckItineraryPage() {
                         Delivery Itinerary
                       </h1>
                     </div>
-                    <div className="text-right">
-                      <span className="inline-block rounded-full bg-brand-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand-700">
-                        {convoyLabel ?? "Main Truck"}
-                      </span>
-                      <p className="mt-2 text-xl font-bold text-gray-900">
-                        {routePlan ? new Date(routePlan.route_date).toLocaleDateString() : "—"}
-                      </p>
-                      {routePlan?.label && <p className="text-xs text-gray-500">{routePlan.label}</p>}
+                    <div className="flex items-start gap-4">
+                      <div className="text-right">
+                        <span className="inline-block rounded-full bg-brand-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand-700">
+                          {convoyLabel ?? "Main Truck"}
+                        </span>
+                        <p className="mt-2 text-xl font-bold text-gray-900">
+                          {routePlan ? new Date(routePlan.route_date).toLocaleDateString() : "—"}
+                        </p>
+                        {routePlan?.label && <p className="text-xs text-gray-500">{routePlan.label}</p>}
+                      </div>
+                      {mapsUrl && (
+                        <div className="text-center">
+                          <img
+                            src={buildQrCodeUrl(mapsUrl, 76)}
+                            alt="Scan to view route on Google Maps"
+                            className="h-[76px] w-[76px] rounded border border-gray-200"
+                          />
+                          <p className="mt-0.5 text-[8px] uppercase tracking-wide text-gray-400">
+                            Scan for route
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
