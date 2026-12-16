@@ -96,14 +96,6 @@ export default function PrintTruckItineraryPage() {
     () => rows.reduce((sum, r) => sum + (r.invoice?.amount ?? 0), 0),
     [rows]
   );
-  // Planned box count per the route plan (qty_box entered when building the
-  // plan) -- shown as a reference figure in the summary table. The "Actual
-  // Boxes" column stays blank on print; that's filled in by hand once the
-  // truck is actually loaded.
-  const totalPlannedBoxes = useMemo(
-    () => rows.reduce((sum, r) => sum + (r.qty_box ?? 0), 0),
-    [rows]
-  );
   // Group rows by drop_no so every invoice sharing a drop (e.g. 4 receipts
   // under Drop #1) prints together, store name and address shown once per
   // group, mirroring the Drop-card grouping already shown on-screen in Route
@@ -167,26 +159,26 @@ export default function PrintTruckItineraryPage() {
         </button>
       </div>
 
-      <div className="printable-area mx-auto max-w-4xl overflow-hidden rounded-2xl border border-gray-200 bg-white text-sm text-gray-800 shadow-panel print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
+      <div className="printable-area mx-auto max-w-5xl overflow-hidden rounded-2xl border border-gray-200 bg-white text-sm text-gray-800 shadow-panel print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
         <table className="w-full border-collapse">
           <thead>
             <tr>
               <td className="p-0">
-                <div className="border-b-2 border-brand-600 bg-white px-8 py-7 print:px-4 print:py-3">
+                <div className="border-b-2 border-brand-600 bg-white px-10 py-9 print:px-5 print:py-4">
                   <div className="flex items-center justify-between gap-6">
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gray-400">
+                      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-gray-400">
                         Dynamic88 Solutions
                       </p>
-                      <h1 className="mt-1 text-3xl font-bold uppercase leading-tight tracking-wide text-gray-900">
+                      <h1 className="mt-1 text-4xl font-bold uppercase leading-tight tracking-wide text-gray-900">
                         Delivery Itinerary
                       </h1>
                     </div>
                     <div className="text-right">
-                      <span className="inline-block rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
+                      <span className="inline-block rounded-full bg-brand-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-brand-700">
                         {convoyLabel ?? "Main Truck"}
                       </span>
-                      <p className="mt-2 text-lg font-bold text-gray-900">
+                      <p className="mt-2 text-xl font-bold text-gray-900">
                         {routePlan ? new Date(routePlan.route_date).toLocaleDateString() : "—"}
                       </p>
                       {routePlan?.label && <p className="text-xs text-gray-500">{routePlan.label}</p>}
@@ -199,27 +191,27 @@ export default function PrintTruckItineraryPage() {
           <tbody>
             <tr className="print:break-inside-avoid">
               <td className="p-0">
-                <div className="bg-gray-50 px-8 pt-6 print:px-4 print:pt-3">
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                    <div className="rounded-lg border border-gray-200 bg-white p-3">
+                <div className="bg-gray-50 px-10 pt-8 print:px-5 print:pt-4">
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4">
                       <p className="text-[10px] uppercase tracking-wide text-gray-500">Carrier</p>
-                      <p className="mt-1 text-sm font-semibold">{truck.carrier ?? "—"}</p>
+                      <p className="mt-1 text-base font-semibold">{truck.carrier ?? "—"}</p>
                     </div>
-                    <div className="rounded-lg border border-gray-200 bg-white p-3">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4">
                       <p className="text-[10px] uppercase tracking-wide text-gray-500">Plate Number</p>
-                      <p className="mt-1 text-sm font-semibold">{truck.plate_number ?? "—"}</p>
+                      <p className="mt-1 text-base font-semibold">{truck.plate_number ?? "—"}</p>
                     </div>
-                    <div className="rounded-lg border border-gray-200 bg-white p-3">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4">
                       <p className="text-[10px] uppercase tracking-wide text-gray-500">Driver</p>
-                      <p className="mt-1 text-sm font-semibold">{truck.driver_name ?? "—"}</p>
+                      <p className="mt-1 text-base font-semibold">{truck.driver_name ?? "—"}</p>
                     </div>
-                    <div className="rounded-lg border border-gray-200 bg-white p-3">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4">
                       <p className="text-[10px] uppercase tracking-wide text-gray-500">Helpers</p>
-                      <p className="mt-1 text-sm font-semibold">{helpers || "—"}</p>
+                      <p className="mt-1 text-base font-semibold">{helpers || "—"}</p>
                     </div>
-                    <div className="rounded-lg border border-gray-200 bg-white p-3">
+                    <div className="rounded-lg border border-gray-200 bg-white p-4">
                       <p className="text-[10px] uppercase tracking-wide text-gray-500">Total Invoices</p>
-                      <p className="mt-1 text-sm font-semibold">{rows.length}</p>
+                      <p className="mt-1 text-base font-semibold">{rows.length}</p>
                     </div>
                   </div>
                 </div>
@@ -228,43 +220,38 @@ export default function PrintTruckItineraryPage() {
 
             {/* Summary table -- one row per drop/store, mirroring the
                 carrier's own itinerary sheet: Store, Address and Merchandiser
-                read straight off the route plan, Planned Boxes is the
-                qty_box already entered when the plan was built, and Actual
-                Boxes / Cut-Off are left blank for the warehouse crew to fill
-                in by hand once the truck is actually loaded. */}
+                read straight off the route plan; Cut-Off / Time In / Time
+                Out are left blank for the driver to fill in by hand on
+                arrival/departure at each stop. No per-invoice breakdown
+                below this -- the summary table is the whole document, sized
+                to use the full printable page. */}
             {rows.length > 0 && (
               <tr className="print:break-inside-avoid">
                 <td className="p-0">
-                  <div className="bg-gray-50 px-8 pt-4 print:px-4 print:pt-2">
+                  <div className="bg-gray-50 px-10 pt-6 print:px-5 print:pt-3">
                     <div className="overflow-hidden rounded-xl border border-gray-200 shadow-card">
-                      <table className="w-full border-collapse text-[11px]">
+                      <table className="w-full border-collapse text-sm">
                         <thead>
                           <tr className="bg-brand-700 text-white">
-                            <th className="w-7 px-2 py-2 text-left font-semibold uppercase tracking-wide">
+                            <th className="w-10 px-3 py-3 text-left font-semibold uppercase tracking-wide">
                               #
                             </th>
-                            <th className="px-2 py-2 text-left font-semibold uppercase tracking-wide">
+                            <th className="px-3 py-3 text-left font-semibold uppercase tracking-wide">
                               Store
                             </th>
-                            <th className="px-2 py-2 text-left font-semibold uppercase tracking-wide">
+                            <th className="px-3 py-3 text-left font-semibold uppercase tracking-wide">
                               Address
                             </th>
-                            <th className="px-2 py-2 text-left font-semibold uppercase tracking-wide">
+                            <th className="px-3 py-3 text-left font-semibold uppercase tracking-wide">
                               Merchandiser
                             </th>
-                            <th className="w-20 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
-                              Planned Boxes
-                            </th>
-                            <th className="w-20 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
-                              Actual Boxes
-                            </th>
-                            <th className="w-16 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
+                            <th className="w-24 whitespace-nowrap px-3 py-3 text-center font-semibold uppercase tracking-wide">
                               Cut-Off
                             </th>
-                            <th className="w-16 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
+                            <th className="w-24 whitespace-nowrap px-3 py-3 text-center font-semibold uppercase tracking-wide">
                               Time In
                             </th>
-                            <th className="w-16 whitespace-nowrap px-2 py-2 text-center font-semibold uppercase tracking-wide">
+                            <th className="w-24 whitespace-nowrap px-3 py-3 text-center font-semibold uppercase tracking-wide">
                               Time Out
                             </th>
                           </tr>
@@ -282,42 +269,34 @@ export default function PrintTruckItineraryPage() {
                                     : ""
                                 }`
                               : "—";
-                            const plannedBoxes = group.rows.reduce(
-                              (sum, r) => sum + (r.qty_box ?? 0),
-                              0
-                            );
                             return (
                               <tr
                                 key={group.key}
-                                className={idx % 2 === 1 ? "bg-brand-50/60" : "bg-white"}
+                                className={`print:break-inside-avoid ${
+                                  idx % 2 === 1 ? "bg-brand-50/60" : "bg-white"
+                                }`}
                               >
-                                <td className="border-t border-gray-200 px-2 py-1.5">
-                                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand-700 text-[10px] font-bold text-white">
+                                <td className="border-t border-gray-200 px-3 py-3">
+                                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand-700 text-xs font-bold text-white">
                                     {idx + 1}
                                   </span>
                                 </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 font-semibold text-gray-900">
+                                <td className="border-t border-gray-200 px-3 py-3 font-semibold text-gray-900">
                                   {storeName}
                                 </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 text-gray-500">
+                                <td className="border-t border-gray-200 px-3 py-3 text-gray-500">
                                   {address}
                                 </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 text-gray-500">
+                                <td className="border-t border-gray-200 px-3 py-3 text-gray-500">
                                   {merchandiser}
                                 </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 text-center font-bold text-brand-700">
-                                  {plannedBoxes}
-                                </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 text-center text-gray-300">
+                                <td className="border-t border-gray-200 px-3 py-3 text-center text-gray-300">
                                   &nbsp;
                                 </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 text-center text-gray-300">
+                                <td className="border-t border-gray-200 px-3 py-3 text-center text-gray-300">
                                   &nbsp;
                                 </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 text-center text-gray-300">
-                                  &nbsp;
-                                </td>
-                                <td className="border-t border-gray-200 px-2 py-1.5 text-center text-gray-300">
+                                <td className="border-t border-gray-200 px-3 py-3 text-center text-gray-300">
                                   &nbsp;
                                 </td>
                               </tr>
@@ -328,16 +307,13 @@ export default function PrintTruckItineraryPage() {
                           <tr className="bg-brand-700 font-bold text-white">
                             <td
                               colSpan={4}
-                              className="border-t-2 border-brand-900 px-2 py-2 text-right text-[10px] uppercase tracking-wide"
+                              className="border-t-2 border-brand-900 px-3 py-3 text-right text-xs uppercase tracking-wide"
                             >
                               Total
                             </td>
-                            <td className="border-t-2 border-brand-900 px-2 py-2 text-center">
-                              {totalPlannedBoxes}
-                            </td>
                             <td
-                              colSpan={4}
-                              className="border-t-2 border-brand-900 px-2 py-2 text-center text-[10px] font-normal text-brand-100"
+                              colSpan={3}
+                              className="border-t-2 border-brand-900 px-3 py-3 text-center text-xs font-normal text-brand-100"
                             >
                               {rows.length} invoice{rows.length === 1 ? "" : "s"}
                             </td>
@@ -350,85 +326,11 @@ export default function PrintTruckItineraryPage() {
               </tr>
             )}
 
-            {rows.length > 0 && (
-              <tr>
-                <td className="p-0">
-                  <div className="bg-gray-50 px-8 pt-5 print:px-4 print:pt-3">
-                    <span className="inline-block rounded-full bg-brand-700 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-white">
-                      Consolidated Itemized Invoice Breakdown
-                    </span>
-                  </div>
-                </td>
-              </tr>
-            )}
-
-            {dropGroups.map((group) => {
-              const firstRow = group.rows[0];
-              const storeName = firstRow?.invoice?.company_name_raw ?? "—";
-              const address = firstRow?.delivery_address || firstRow?.invoice?.branch_address || "—";
-              return (
-                <tr key={group.key} className="print:break-inside-avoid">
-                  <td className="p-0">
-                    <div className="bg-gray-50 px-8 pt-3 print:px-4 print:pt-1.5">
-                      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white text-xs shadow-card">
-                        <div className="flex items-start justify-between gap-3 border-l-4 border-brand-600 bg-brand-50/50 p-3">
-                          <div className="flex items-start gap-2">
-                            {group.dropNo !== null && (
-                              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-700 text-[11px] font-bold text-white">
-                                {group.dropNo}
-                              </span>
-                            )}
-                            <div>
-                              <p className="text-sm font-bold text-gray-900">{storeName}</p>
-                              <p className="text-[11px] text-gray-500">{address}</p>
-                            </div>
-                          </div>
-                          <div className="shrink-0 whitespace-nowrap text-right">
-                            <p className="text-[10px] text-gray-400">
-                              {group.rows.length} invoice{group.rows.length === 1 ? "" : "s"}
-                            </p>
-                            {/* Blank on purpose -- filled in by hand once the
-                                boxes for this whole drop are counted on the
-                                truck, not computed from the planned qty_box. */}
-                            <p className="whitespace-nowrap text-[10px] font-bold text-gray-800">
-                              Total Box Qty:{" "}
-                              <span className="inline-block w-8 border-b border-gray-400">&nbsp;</span>
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2 p-3">
-                          {group.rows.map((row) => (
-                            <div
-                              key={row.id}
-                              className="min-w-[96px] rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5 leading-tight print:break-inside-avoid"
-                            >
-                              <p className="font-semibold text-gray-800">
-                                {row.invoice?.document_no ?? "—"}
-                              </p>
-                              {/* Left blank on purpose -- the actual box count
-                                  gets handwritten in once the truck is loaded,
-                                  not printed from the planned qty_box. */}
-                              <p className="whitespace-nowrap text-gray-400">
-                                Box: <span className="inline-block w-10 border-b border-gray-400">&nbsp;</span>
-                              </p>
-                              <p className="font-semibold text-gray-900">
-                                {formatMoney(row.invoice?.amount)}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-
             {rows.length === 0 && (
               <tr>
                 <td className="p-0">
-                  <div className="bg-gray-50 px-8 pt-3 print:px-4 print:pt-1.5">
-                    <p className="rounded-lg border border-dashed border-gray-300 bg-white py-6 text-center text-xs text-gray-400">
+                  <div className="bg-gray-50 px-10 pt-6 print:px-5 print:pt-3">
+                    <p className="rounded-lg border border-dashed border-gray-300 bg-white py-10 text-center text-sm text-gray-400">
                       No invoices assigned to this truck.
                     </p>
                   </div>
@@ -439,12 +341,12 @@ export default function PrintTruckItineraryPage() {
             {rows.length > 0 && (
               <tr className="print:break-inside-avoid">
                 <td className="p-0">
-                  <div className="bg-gray-50 px-8 pb-6 pt-3 print:px-4 print:pb-3 print:pt-1.5">
-                    <div className="flex items-center justify-end gap-3 border-t-2 border-brand-700 pt-3">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <div className="bg-gray-50 px-10 pb-2 pt-5 print:px-5 print:pb-1 print:pt-3">
+                    <div className="flex items-center justify-end gap-3 border-t-2 border-brand-700 pt-4">
+                      <span className="text-sm font-semibold uppercase tracking-wide text-gray-500">
                         Total Invoice Amount
                       </span>
-                      <span className="text-base font-bold text-brand-700">
+                      <span className="text-xl font-bold text-brand-700">
                         {formatMoney(totalAmount)}
                       </span>
                     </div>
@@ -453,28 +355,48 @@ export default function PrintTruckItineraryPage() {
               </tr>
             )}
 
+            {/* Remarks -- free-form notes box for anything that happened on
+                the road (delays, rejected items, customer requests, etc.),
+                filled in by hand. */}
             <tr className="print:break-inside-avoid">
               <td className="p-0">
-                <div className="border-t border-gray-100 bg-white px-8 py-6 print:px-4 print:py-4">
-                  <div className="grid grid-cols-3 gap-x-8 gap-y-10 print:gap-y-6">
+                <div className="bg-gray-50 px-10 pb-6 pt-4 print:px-5 print:pb-3 print:pt-2">
+                  <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-card">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Remarks
+                    </p>
+                    <div className="space-y-5">
+                      <div className="h-0 border-b border-gray-300" />
+                      <div className="h-0 border-b border-gray-300" />
+                      <div className="h-0 border-b border-gray-300" />
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+
+            <tr className="print:break-inside-avoid">
+              <td className="p-0">
+                <div className="border-t border-gray-100 bg-white px-10 py-8 print:px-5 print:py-5">
+                  <div className="grid grid-cols-3 gap-x-10 gap-y-10 print:gap-y-6">
                     <div>
-                      <div className="border-t border-gray-400 pt-1">
+                      <div className="border-t border-gray-400 pt-1.5">
                         <p className="text-xs text-gray-500">Driver's Signature</p>
                       </div>
                     </div>
                     <div>
-                      <div className="border-t border-gray-400 pt-1">
+                      <div className="border-t border-gray-400 pt-1.5">
                         <p className="text-xs text-gray-500">Checked By</p>
                       </div>
                     </div>
                     <div>
-                      <div className="border-t border-gray-400 pt-1">
+                      <div className="border-t border-gray-400 pt-1.5">
                         <p className="text-xs text-gray-500">Approved By</p>
                       </div>
                     </div>
                   </div>
 
-                  <p className="mt-8 text-center text-[10px] text-gray-400">
+                  <p className="mt-10 text-center text-[10px] text-gray-400">
                     Generated {new Date().toLocaleString()}
                   </p>
                 </div>
