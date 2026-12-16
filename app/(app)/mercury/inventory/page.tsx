@@ -161,6 +161,7 @@ export default function InventoryPage() {
                 <th>Client</th>
                 <th>Category</th>
                 <th>Unit</th>
+                <th>Beginning Inventory</th>
                 <th>Current Stock</th>
                 <th>Unit Price</th>
                 <th>Value</th>
@@ -176,6 +177,7 @@ export default function InventoryPage() {
                   <td>{r.client_name}</td>
                   <td>{r.category || "—"}</td>
                   <td>{r.unit || "—"}</td>
+                  <td>{r.beginning_inventory}</td>
                   <td className={r.current_stock < 0 ? "font-semibold text-red-600" : ""}>
                     {r.current_stock}
                   </td>

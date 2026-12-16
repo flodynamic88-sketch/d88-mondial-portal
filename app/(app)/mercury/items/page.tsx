@@ -70,6 +70,11 @@ export default function ItemsPage() {
       { key: "unit_price", label: "Unit Price (PHP, VAT-incl.)", type: "number", required: true },
       { key: "reorder_pt", label: "Reorder Pt.", type: "number", hideInTable: true },
       {
+        key: "beginning_inventory",
+        label: "Beginning Inventory",
+        type: "number",
+      },
+      {
         key: "status",
         label: "Status",
         type: "select",
@@ -93,6 +98,7 @@ export default function ItemsPage() {
     status: "Active",
     notes: "",
     current_stock: 0,
+    beginning_inventory: 0,
     created_at: "",
     updated_at: "",
   };

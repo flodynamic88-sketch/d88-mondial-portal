@@ -160,6 +160,12 @@ export interface Item {
   /** Running warehouse stock balance — only meaningful for items belonging
    * to a client with manages_inventory = true. */
   current_stock: number;
+  /** Manually-set starting stock baseline (migration 0104). current_stock =
+   * beginning_inventory + net of all flo.stock_movements since the baseline
+   * was last set. Editing this value shifts current_stock by the delta
+   * automatically (flo.trg_items_beginning_inventory_sync) — no need to
+   * re-wipe stock_movements to re-baseline an item. */
+  beginning_inventory: number;
   /** Optional second code for this item. If set, the invoice print page
    * shows this instead of item_code (e.g. Rodzon items use their own
    * in-house item_code internally, but the printed invoice should show
@@ -619,6 +625,8 @@ export interface InventoryStatusRow {
   client_id: string;
   client_code: string;
   client_name: string;
+  /** Manually-set starting stock baseline (migration 0104) — see Item.beginning_inventory. */
+  beginning_inventory: number;
   current_stock: number;
   unit_price: number;
   /** current_stock * unit_price */
