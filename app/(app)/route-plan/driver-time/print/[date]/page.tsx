@@ -249,8 +249,11 @@ export default function PrintDriverTimeDailyReportPage() {
           .filter((d) => d.remarks && d.remarks.trim() !== "")
           .map((d) => ({
             plate_number: g.plate_number,
+            driver_name: g.driver_name,
             drop_no: d.drop_no,
             store_name: d.store_name,
+            store_address: d.store_address,
+            time_in: d.time_in,
             remarks: d.remarks as string,
           }))
       )
@@ -352,33 +355,56 @@ export default function PrintDriverTimeDailyReportPage() {
           </div>
         )}
 
-        {/* Store Remarks & Notes */}
-        {!loading && remarksList.length > 0 && (
-          <div className="mt-6 print:break-inside-avoid">
-            <p className="text-sm font-semibold text-gray-800">Store Remarks &amp; Notes</p>
-            <p className="text-[11px] text-gray-500">
-              Everything drivers/staff flagged per store stop this date.
+        {/* Store Remarks & Notes -- consolidated, detailed, one card per flagged stop */}
+        {!loading && (
+          <div className="mt-6">
+            <div className="flex items-baseline justify-between gap-3 border-b border-amber-200 pb-1.5">
+              <p className="text-sm font-semibold text-gray-800">Store Remarks &amp; Notes</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                {remarksList.length} flagged stop{remarksList.length === 1 ? "" : "s"}
+              </p>
+            </div>
+            <p className="mt-1 text-[11px] text-gray-500">
+              Everything drivers/staff noted per store stop this date -- read this section first before
+              reviewing the full per-truck log below.
             </p>
-            <table className="mt-2 w-full border-collapse text-xs">
-              <thead>
-                <tr className="bg-gray-50 text-left uppercase text-[10px] text-gray-500">
-                  <th className="border border-gray-200 px-2 py-1">Truck</th>
-                  <th className="border border-gray-200 px-2 py-1">Drop</th>
-                  <th className="border border-gray-200 px-2 py-1">Store</th>
-                  <th className="border border-gray-200 px-2 py-1">Remarks</th>
-                </tr>
-              </thead>
-              <tbody>
+
+            {remarksList.length === 0 ? (
+              <p className="mt-3 rounded-lg border border-dashed border-gray-200 px-3 py-4 text-center text-xs text-gray-400">
+                No remarks or notes were logged for any store stop on this date.
+              </p>
+            ) : (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-1 print:gap-2">
                 {remarksList.map((r, idx) => (
-                  <tr key={idx}>
-                    <td className="border border-gray-200 px-2 py-1 font-medium">{r.plate_number || "—"}</td>
-                    <td className="border border-gray-200 px-2 py-1">{r.drop_no}</td>
-                    <td className="border border-gray-200 px-2 py-1">{r.store_name || "—"}</td>
-                    <td className="border border-gray-200 px-2 py-1 whitespace-pre-wrap">{r.remarks}</td>
-                  </tr>
+                  <div
+                    key={idx}
+                    className="break-inside-avoid-page print:break-inside-avoid rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-gray-900">
+                          {r.store_name || `Drop ${r.drop_no}`}
+                        </p>
+                        {r.store_address && (
+                          <p className="text-[10px] text-gray-500">{r.store_address}</p>
+                        )}
+                      </div>
+                      <div className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-right text-[9px] font-semibold uppercase tracking-wide text-amber-800">
+                        Drop {r.drop_no}
+                      </div>
+                    </div>
+                    <p className="mt-1 text-[10px] font-medium text-gray-500">
+                      {r.plate_number || "—"}
+                      {r.driver_name ? ` · ${r.driver_name}` : ""}
+                      {r.time_in ? ` · ${formatTime(r.time_in)}` : ""}
+                    </p>
+                    <p className="mt-1.5 whitespace-pre-wrap border-t border-amber-200/80 pt-1.5 text-xs italic leading-snug text-gray-800">
+                      “{r.remarks}”
+                    </p>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
         )}
 
@@ -526,8 +552,14 @@ export default function PrintDriverTimeDailyReportPage() {
                         <td className="border border-gray-200 px-1.5 py-1">{d.odometer_in ?? "—"}</td>
                         <td className="border border-gray-200 px-1.5 py-1">{d.odometer_out ?? "—"}</td>
                         <td className="border border-gray-200 px-1.5 py-1">{formatKm(d.km_traveled)}</td>
-                        <td className="border border-gray-200 px-1.5 py-1 whitespace-pre-wrap">
-                          {d.remarks || "—"}
+                        <td
+                          className={`border border-gray-200 px-1.5 py-1 whitespace-pre-wrap ${
+                            d.remarks && d.remarks.trim() !== ""
+                              ? "bg-amber-50 font-medium italic text-gray-800"
+                              : "text-gray-400"
+                          }`}
+                        >
+                          {d.remarks && d.remarks.trim() !== "" ? d.remarks : "—"}
                         </td>
                       </tr>
                     ))}
