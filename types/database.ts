@@ -152,6 +152,10 @@ export interface RoutePlanTruck {
   is_inhouse: boolean;
   /** Driver-encoded time the truck left the main office, entered via the Driver Time Log mobile form (0101). Baseline for the office -> first-store travel-time leg. Independent from dispatched_at. */
   time_left_office: string | null;
+  /** Driver-encoded time the truck arrived back at the main office after finishing deliveries for the day (0109). Symmetric counterpart to time_left_office. */
+  time_returned_to_office: string | null;
+  /** Driver-encoded odometer reading (km) when the truck arrived back at the main office (0109). Symmetric counterpart to odometer_left_office. */
+  odometer_returned_to_office: number | null;
 }
 
 /**
@@ -206,6 +210,10 @@ export interface VRoutePlanDropTimeFull {
   remarks: string | null;
   created_at: string | null;
   updated_at: string | null;
+  /** Driver-encoded time the truck arrived back at the main office after finishing deliveries for the day (0109). Symmetric counterpart to time_left_office. */
+  time_returned_to_office: string | null;
+  /** Driver-encoded odometer reading (km) when the truck arrived back at the main office (0109). Symmetric counterpart to odometer_left_office. */
+  odometer_returned_to_office: number | null;
 }
 
 /**
@@ -254,6 +262,10 @@ export interface DriverRouteTruck {
   time_left_office: string | null;
   /** Odometer reading (km) when the truck left the main office (0106). */
   odometer_left_office: number | null;
+  /** Driver-encoded time the truck arrived back at the main office after finishing deliveries for the day (0109). */
+  time_returned_to_office: string | null;
+  /** Driver-encoded odometer reading (km) when the truck arrived back at the main office (0109). */
+  odometer_returned_to_office: number | null;
   drops: DriverRouteDrop[];
 }
 
@@ -948,6 +960,8 @@ export interface Database {
             remarks?: string | null;
           }[];
           p_odometer_left_office?: number | null;
+          p_time_returned_to_office?: string | null;
+          p_odometer_returned_to_office?: number | null;
         };
         Returns: {
           truck_id: string;
@@ -956,6 +970,8 @@ export interface Database {
           route_date: string;
           time_left_office: string | null;
           odometer_left_office: number | null;
+          time_returned_to_office: string | null;
+          odometer_returned_to_office: number | null;
           drops: {
             drop_no: number;
             time_in: string | null;

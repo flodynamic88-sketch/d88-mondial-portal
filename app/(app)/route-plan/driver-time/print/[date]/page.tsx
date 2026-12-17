@@ -70,6 +70,8 @@ interface TruckGroup {
   driver_name: string | null;
   time_left_office: string | null;
   odometer_left_office: number | null;
+  time_returned_to_office: string | null;
+  odometer_returned_to_office: number | null;
   drops: VRoutePlanDropTimeFull[];
 }
 
@@ -124,6 +126,8 @@ export default function PrintDriverTimeDailyReportPage() {
           driver_name: r.driver_name,
           time_left_office: r.time_left_office,
           odometer_left_office: r.odometer_left_office,
+          time_returned_to_office: r.time_returned_to_office,
+          odometer_returned_to_office: r.odometer_returned_to_office,
           drops: [r],
         });
       }
@@ -228,12 +232,27 @@ export default function PrintDriverTimeDailyReportPage() {
       trucksWithElapsed += 1;
     });
 
+    // Total Time (Office to Office): time left office -> time returned to
+    // office, summed across trucks that have both timestamps logged (0109).
+    let totalRoundTripMinutes: number | null = null;
+    let trucksWithRoundTrip = 0;
+    groups.forEach((g) => {
+      if (!g.time_left_office || !g.time_returned_to_office) return;
+      const start = new Date(g.time_left_office).getTime();
+      const end = new Date(g.time_returned_to_office).getTime();
+      if (Number.isNaN(start) || Number.isNaN(end) || end < start) return;
+      totalRoundTripMinutes = (totalRoundTripMinutes ?? 0) + (end - start) / 60000;
+      trucksWithRoundTrip += 1;
+    });
+
     return {
       totalKm,
       stopsWithKm: kmValues.length,
       avgDwell,
       totalElapsedMinutes,
       trucksWithElapsed,
+      totalRoundTripMinutes,
+      trucksWithRoundTrip,
       truckCount: groups.length,
       stopCount: allDrops.length,
       outliers,
@@ -291,7 +310,7 @@ export default function PrintDriverTimeDailyReportPage() {
 
         {/* Day Summary */}
         {!loading && groups.length > 0 && (
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 print:break-inside-avoid">
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 print:break-inside-avoid">
             <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
               <p className="text-[10px] font-semibold uppercase text-gray-500">Total KM Used</p>
               <p className="mt-1 text-xl font-bold text-emerald-700">{formatKm(daySummary.totalKm)}</p>
@@ -304,6 +323,14 @@ export default function PrintDriverTimeDailyReportPage() {
               <p className="text-[10px] font-semibold uppercase text-gray-500">Total Delivery Time</p>
               <p className="mt-1 text-xl font-bold text-blue-700">
                 {formatMinutes(daySummary.totalElapsedMinutes)}
+              </p>
+            </div>
+            <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
+              <p className="text-[10px] font-semibold uppercase text-gray-500">
+                Total Time (Office to Office)
+              </p>
+              <p className="mt-1 text-xl font-bold text-indigo-700">
+                {formatMinutes(daySummary.totalRoundTripMinutes)}
               </p>
             </div>
             <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
@@ -441,6 +468,9 @@ export default function PrintDriverTimeDailyReportPage() {
                 <p className="text-[11px] text-gray-500">
                   Left Office: {formatTime(g.time_left_office)} · Odo:{" "}
                   {formatKm(g.odometer_left_office)}
+                  <br />
+                  Returned: {formatTime(g.time_returned_to_office)} · Odo:{" "}
+                  {formatKm(g.odometer_returned_to_office)}
                 </p>
               </div>
 

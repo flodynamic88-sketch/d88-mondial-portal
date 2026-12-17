@@ -50,6 +50,8 @@ interface TruckGroup {
   driver_name: string | null;
   time_left_office: string | null;
   odometer_left_office: number | null;
+  time_returned_to_office: string | null;
+  odometer_returned_to_office: number | null;
   drops: VRoutePlanDropTimeFull[];
 }
 
@@ -70,6 +72,9 @@ interface DaySummary {
   truckCount: number;
   stopCount: number;
   outliers: DayDwellOutlier[];
+  /** Total office -> ... -> office minutes, summed across every truck that logged both time_left_office and time_returned_to_office that day (0109). */
+  totalRoundTripMinutes: number | null;
+  trucksWithRoundTrip: number;
 }
 
 export default function DriverTimeLogPage() {
@@ -122,6 +127,8 @@ export default function DriverTimeLogPage() {
           driver_name: r.driver_name,
           time_left_office: r.time_left_office,
           odometer_left_office: r.odometer_left_office,
+          time_returned_to_office: r.time_returned_to_office,
+          odometer_returned_to_office: r.odometer_returned_to_office,
           drops: [r],
         });
       }
@@ -222,6 +229,19 @@ export default function DriverTimeLogPage() {
         trucksWithElapsed += 1;
       });
 
+      // Full office -> office round trip minutes = time_returned_to_office -
+      // time_left_office, summed across every truck that has both logged (0109).
+      let totalRoundTripMinutes: number | null = null;
+      let trucksWithRoundTrip = 0;
+      dayGroups.forEach((g) => {
+        if (!g.time_left_office || !g.time_returned_to_office) return;
+        const start = new Date(g.time_left_office).getTime();
+        const end = new Date(g.time_returned_to_office).getTime();
+        if (Number.isNaN(start) || Number.isNaN(end) || end < start) return;
+        totalRoundTripMinutes = (totalRoundTripMinutes ?? 0) + (end - start) / 60000;
+        trucksWithRoundTrip += 1;
+      });
+
       summaries.push({
         route_date,
         totalKm,
@@ -232,6 +252,8 @@ export default function DriverTimeLogPage() {
         truckCount: dayGroups.length,
         stopCount: allDrops.length,
         outliers,
+        totalRoundTripMinutes,
+        trucksWithRoundTrip,
       });
     });
 
@@ -359,6 +381,12 @@ export default function DriverTimeLogPage() {
                   <br />
                   <span className="font-medium text-gray-700">Odometer Left Office:</span>{" "}
                   {formatKm(g.odometer_left_office)}
+                  <br />
+                  <span className="font-medium text-gray-700">Time Returned to Office:</span>{" "}
+                  {formatTime(g.time_returned_to_office)}
+                  <br />
+                  <span className="font-medium text-gray-700">Odometer Returned to Office:</span>{" "}
+                  {formatKm(g.odometer_returned_to_office)}
                 </div>
               </div>
 
@@ -429,7 +457,7 @@ export default function DriverTimeLogPage() {
                     </Link>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                     <div>
                       <p className="text-xs font-medium text-gray-500">Total Odometer / KM Used</p>
                       <p className="mt-1 text-2xl font-bold text-emerald-600">{formatKm(s.totalKm)}</p>
@@ -454,6 +482,16 @@ export default function DriverTimeLogPage() {
                       <p className="mt-1 text-xs text-gray-400">
                         Time left office to last stop, summed across {s.trucksWithElapsed} truck
                         {s.trucksWithElapsed === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">Total Time (Office to Office)</p>
+                      <p className="mt-1 text-2xl font-bold text-indigo-600">
+                        {formatMinutes(s.totalRoundTripMinutes)}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        Time left office to time returned to office, summed across {s.trucksWithRoundTrip} truck
+                        {s.trucksWithRoundTrip === 1 ? "" : "s"}
                       </p>
                     </div>
                     <div>

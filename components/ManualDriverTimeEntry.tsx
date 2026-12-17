@@ -49,6 +49,8 @@ interface DropFormState {
 interface TruckFormState {
   time_left_office: string;
   odometer_left_office: string;
+  time_returned_to_office: string;
+  odometer_returned_to_office: string;
   drops: DropFormState[];
 }
 
@@ -88,6 +90,9 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
     return {
       time_left_office: isoToManilaTime(truck.time_left_office),
       odometer_left_office: truck.odometer_left_office != null ? String(truck.odometer_left_office) : "",
+      time_returned_to_office: isoToManilaTime(truck.time_returned_to_office),
+      odometer_returned_to_office:
+        truck.odometer_returned_to_office != null ? String(truck.odometer_returned_to_office) : "",
       drops: (truck.drops || []).map((d) => ({
         drop_no: d.drop_no,
         store_name: d.store_name,
@@ -139,6 +144,9 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
           remarks: d.remarks.trim() === "" ? null : d.remarks,
         })),
         p_odometer_left_office: form.odometer_left_office === "" ? null : parseFloat(form.odometer_left_office),
+        p_time_returned_to_office: toManilaTimestamp(date, form.time_returned_to_office),
+        p_odometer_returned_to_office:
+          form.odometer_returned_to_office === "" ? null : parseFloat(form.odometer_returned_to_office),
       });
 
       if (error) {
@@ -158,6 +166,9 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
                 ...t,
                 time_left_office: data?.time_left_office ?? t.time_left_office,
                 odometer_left_office: data?.odometer_left_office ?? t.odometer_left_office,
+                time_returned_to_office: data?.time_returned_to_office ?? t.time_returned_to_office,
+                odometer_returned_to_office:
+                  data?.odometer_returned_to_office ?? t.odometer_returned_to_office,
                 drops: t.drops.map((d) => {
                   const saved = data?.drops?.find(
                     (sd: { drop_no: number }) => sd.drop_no === d.drop_no
@@ -391,6 +402,40 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
                           ))}
                         </tbody>
                       </table>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-4 border-t border-gray-100 pt-4">
+                      <div className="max-w-xs">
+                        <label className="label">Time Returned to Office</label>
+                        <input
+                          type="time"
+                          className="input"
+                          value={form.time_returned_to_office}
+                          onChange={(e) =>
+                            updateForm(truck.truck_id, (f) => ({
+                              ...f,
+                              time_returned_to_office: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="max-w-xs">
+                        <label className="label">Odometer Returned to Office (km)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          className="input"
+                          placeholder="e.g. 45310"
+                          value={form.odometer_returned_to_office}
+                          onChange={(e) =>
+                            updateForm(truck.truck_id, (f) => ({
+                              ...f,
+                              odometer_returned_to_office: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
                     </div>
 
                     <div className="mt-4">

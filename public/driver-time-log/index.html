@@ -227,6 +227,21 @@
         <div class="hint" style="margin-top:4px;">Fill in Time In (when you arrived) and Time Out (when you finished) for each store. Leave blank the ones not yet done — you can come back and re-submit later.</div>
       </div>
 
+      <div class="card">
+        <h2>Back at the Office</h2>
+        <div class="row2">
+          <div class="field">
+            <label for="timeReturnedToOffice">Time Returned to Office</label>
+            <input type="time" id="timeReturnedToOffice" />
+          </div>
+          <div class="field">
+            <label for="odometerReturnedToOffice">Odometer Returned to Office (km)</label>
+            <input type="number" inputmode="decimal" min="0" step="0.1" id="odometerReturnedToOffice" placeholder="e.g. 45310" />
+          </div>
+        </div>
+        <div class="hint">Fill this in once you're done with all deliveries and back at the main office. Leave blank if not yet back.</div>
+      </div>
+
       <div id="submitError" class="error-box" style="display:none;"></div>
 
       <button type="submit" id="submitBtn" class="btn btn-primary">Submit Time Log</button>
@@ -248,6 +263,8 @@
         <div><span class="k">Route Date</span><span class="v" id="rDate"></span></div>
         <div><span class="k">Time Left Office</span><span class="v" id="rLeftOffice"></span></div>
         <div><span class="k">Odometer Left Office</span><span class="v" id="rOdoLeftOffice"></span></div>
+        <div><span class="k">Time Returned to Office</span><span class="v" id="rReturnedToOffice"></span></div>
+        <div><span class="k">Odometer Returned to Office</span><span class="v" id="rOdoReturnedToOffice"></span></div>
       </div>
     </div>
 
@@ -421,6 +438,8 @@ function renderRouteScreen(route) {
   el("driverName").value = route.driver_name || "";
   el("timeLeftOffice").value = isoToManilaTime(route.time_left_office);
   el("odometerLeftOffice").value = route.odometer_left_office ?? "";
+  el("timeReturnedToOffice").value = isoToManilaTime(route.time_returned_to_office);
+  el("odometerReturnedToOffice").value = route.odometer_returned_to_office ?? "";
 
   const list = el("dropList");
   list.innerHTML = "";
@@ -483,6 +502,8 @@ el("timeForm").addEventListener("submit", async (e) => {
   const routeDate = currentRoute.route_date;
   const timeLeftOfficeVal = el("timeLeftOffice").value;
   const odometerLeftOfficeVal = el("odometerLeftOffice").value;
+  const timeReturnedToOfficeVal = el("timeReturnedToOffice").value;
+  const odometerReturnedToOfficeVal = el("odometerReturnedToOffice").value;
   const recordedBy = el("driverName").value.trim() || null;
 
   const dropInputs = {};
@@ -515,6 +536,8 @@ el("timeForm").addEventListener("submit", async (e) => {
       p_recorded_by: recordedBy,
       p_drops: drops,
       p_odometer_left_office: odometerLeftOfficeVal === "" ? null : parseFloat(odometerLeftOfficeVal),
+      p_time_returned_to_office: toManilaTimestamp(routeDate, timeReturnedToOfficeVal),
+      p_odometer_returned_to_office: odometerReturnedToOfficeVal === "" ? null : parseFloat(odometerReturnedToOfficeVal),
     });
     showReceipt(result);
   } catch (err) {
@@ -532,6 +555,8 @@ function showReceipt(r) {
   el("rDate").textContent = r.route_date || "—";
   el("rLeftOffice").textContent = formatTimeDisplay(isoToManilaTime(r.time_left_office));
   el("rOdoLeftOffice").textContent = r.odometer_left_office != null ? `${r.odometer_left_office} km` : "—";
+  el("rReturnedToOffice").textContent = formatTimeDisplay(isoToManilaTime(r.time_returned_to_office));
+  el("rOdoReturnedToOffice").textContent = r.odometer_returned_to_office != null ? `${r.odometer_returned_to_office} km` : "—";
 
   const drops = (r.drops || []).slice().sort((a, b) => a.drop_no - b.drop_no);
   const tbody = el("rDrops");
