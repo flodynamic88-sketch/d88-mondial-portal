@@ -7,9 +7,8 @@
  * app/(app)/route-plan/driver-time/page.tsx (/route-plan/driver-time/print/
  * YYYY-MM-DD). Consolidates everything office staff need to review a day's
  * deliveries in one printable sheet:
- *   - Per-truck per-store log (time in/out, dwell, travel, odometer, remarks)
- *   - A consolidated "Store Remarks & Notes" section (easy scan of anything
- *     drivers/staff flagged that day, without digging through every truck)
+ *   - Per-truck per-store log (time in/out, dwell, travel, odometer, remarks --
+ *     remarks are shown inline per drop row, no separate consolidated section)
  *   - Day summary (total km, avg dwell, total delivery time, slow stores)
  *   - Fuel/gas consumption: diesel price per liter is entered once for the
  *     day (shared across trucks, since it's one pump price), fuel efficiency
@@ -241,27 +240,6 @@ export default function PrintDriverTimeDailyReportPage() {
     };
   }, [groups]);
 
-  // Consolidated remarks across every truck/store for the day.
-  const remarksList = useMemo(() => {
-    return groups
-      .flatMap((g) =>
-        g.drops
-          .filter((d) => d.remarks && d.remarks.trim() !== "")
-          .map((d) => ({
-            plate_number: g.plate_number,
-            driver_name: g.driver_name,
-            drop_no: d.drop_no,
-            store_name: d.store_name,
-            store_address: d.store_address,
-            time_in: d.time_in,
-            remarks: d.remarks as string,
-          }))
-      )
-      .sort((a, b) =>
-        (a.plate_number || "").localeCompare(b.plate_number || "") || a.drop_no - b.drop_no
-      );
-  }, [groups]);
-
   const formattedDate = date
     ? new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
         weekday: "long",
@@ -352,59 +330,6 @@ export default function PrintDriverTimeDailyReportPage() {
                 </li>
               ))}
             </ul>
-          </div>
-        )}
-
-        {/* Store Remarks & Notes -- consolidated, detailed, one card per flagged stop */}
-        {!loading && (
-          <div className="mt-6">
-            <div className="flex items-baseline justify-between gap-3 border-b border-amber-200 pb-1.5">
-              <p className="text-sm font-semibold text-gray-800">Store Remarks &amp; Notes</p>
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                {remarksList.length} flagged stop{remarksList.length === 1 ? "" : "s"}
-              </p>
-            </div>
-            <p className="mt-1 text-[11px] text-gray-500">
-              Everything drivers/staff noted per store stop this date -- read this section first before
-              reviewing the full per-truck log below.
-            </p>
-
-            {remarksList.length === 0 ? (
-              <p className="mt-3 rounded-lg border border-dashed border-gray-200 px-3 py-4 text-center text-xs text-gray-400">
-                No remarks or notes were logged for any store stop on this date.
-              </p>
-            ) : (
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-1 print:gap-2">
-                {remarksList.map((r, idx) => (
-                  <div
-                    key={idx}
-                    className="break-inside-avoid-page print:break-inside-avoid rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-bold text-gray-900">
-                          {r.store_name || `Drop ${r.drop_no}`}
-                        </p>
-                        {r.store_address && (
-                          <p className="text-[10px] text-gray-500">{r.store_address}</p>
-                        )}
-                      </div>
-                      <div className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-right text-[9px] font-semibold uppercase tracking-wide text-amber-800">
-                        Drop {r.drop_no}
-                      </div>
-                    </div>
-                    <p className="mt-1 text-[10px] font-medium text-gray-500">
-                      {r.plate_number || "—"}
-                      {r.driver_name ? ` · ${r.driver_name}` : ""}
-                      {r.time_in ? ` · ${formatTime(r.time_in)}` : ""}
-                    </p>
-                    <p className="mt-1.5 whitespace-pre-wrap border-t border-amber-200/80 pt-1.5 text-xs italic leading-snug text-gray-800">
-                      “{r.remarks}”
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
