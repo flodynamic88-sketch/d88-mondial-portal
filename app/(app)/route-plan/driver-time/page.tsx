@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import RequireRole from "@/components/RequireRole";
 import ManualDriverTimeEntry from "@/components/ManualDriverTimeEntry";
 import { createClient } from "@/lib/supabase/client";
@@ -374,6 +375,7 @@ export default function DriverTimeLogPage() {
                       <th className="py-2 pr-4">Odo In</th>
                       <th className="py-2 pr-4">Odo Out</th>
                       <th className="py-2 pr-4">KM Used (to reach here)</th>
+                      <th className="py-2 pr-4">Remarks</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -394,6 +396,9 @@ export default function DriverTimeLogPage() {
                           <td className="py-2 pr-4">{d.odometer_in ?? "—"}</td>
                           <td className="py-2 pr-4">{d.odometer_out ?? "—"}</td>
                           <td className="py-2 pr-4">{formatKm(d.km_traveled)}</td>
+                          <td className="py-2 pr-4 max-w-[220px] whitespace-pre-wrap text-xs text-gray-600">
+                            {d.remarks || "—"}
+                          </td>
                         </tr>
                       ))}
                   </tbody>
@@ -413,7 +418,16 @@ export default function DriverTimeLogPage() {
             <div className="mt-3 flex flex-col gap-4">
               {daySummaries.map((s) => (
                 <div key={s.route_date} className="card">
-                  <p className="text-sm font-semibold text-gray-800">{s.route_date}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-800">{s.route_date}</p>
+                    <Link
+                      href={`/route-plan/driver-time/print/${s.route_date}`}
+                      target="_blank"
+                      className="inline-flex items-center rounded-full border border-brand-200 px-3 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-50"
+                    >
+                      Print Daily Report
+                    </Link>
+                  </div>
 
                   <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
