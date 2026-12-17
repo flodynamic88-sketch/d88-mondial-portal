@@ -41,10 +41,14 @@ interface DropFormState {
   store_address: string | null;
   time_in: string;
   time_out: string;
+  odometer_in: string;
+  odometer_out: string;
+  remarks: string;
 }
 
 interface TruckFormState {
   time_left_office: string;
+  odometer_left_office: string;
   drops: DropFormState[];
 }
 
@@ -83,12 +87,16 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
   function buildFormState(truck: DriverRouteTruck): TruckFormState {
     return {
       time_left_office: isoToManilaTime(truck.time_left_office),
+      odometer_left_office: truck.odometer_left_office != null ? String(truck.odometer_left_office) : "",
       drops: (truck.drops || []).map((d) => ({
         drop_no: d.drop_no,
         store_name: d.store_name,
         store_address: d.store_address,
         time_in: isoToManilaTime(d.time_in),
         time_out: isoToManilaTime(d.time_out),
+        odometer_in: d.odometer_in != null ? String(d.odometer_in) : "",
+        odometer_out: d.odometer_out != null ? String(d.odometer_out) : "",
+        remarks: d.remarks ?? "",
       })),
     };
   }
@@ -126,7 +134,11 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
           drop_no: d.drop_no,
           time_in: toManilaTimestamp(date, d.time_in),
           time_out: toManilaTimestamp(date, d.time_out),
+          odometer_in: d.odometer_in === "" ? null : parseFloat(d.odometer_in),
+          odometer_out: d.odometer_out === "" ? null : parseFloat(d.odometer_out),
+          remarks: d.remarks.trim() === "" ? null : d.remarks,
         })),
+        p_odometer_left_office: form.odometer_left_office === "" ? null : parseFloat(form.odometer_left_office),
       });
 
       if (error) {
@@ -145,12 +157,20 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
             ? {
                 ...t,
                 time_left_office: data?.time_left_office ?? t.time_left_office,
+                odometer_left_office: data?.odometer_left_office ?? t.odometer_left_office,
                 drops: t.drops.map((d) => {
                   const saved = data?.drops?.find(
                     (sd: { drop_no: number }) => sd.drop_no === d.drop_no
                   );
                   return saved
-                    ? { ...d, time_in: saved.time_in, time_out: saved.time_out }
+                    ? {
+                        ...d,
+                        time_in: saved.time_in,
+                        time_out: saved.time_out,
+                        odometer_in: saved.odometer_in,
+                        odometer_out: saved.odometer_out,
+                        remarks: saved.remarks,
+                      }
                     : d;
                 }),
               }
@@ -233,19 +253,38 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
 
                 {isExpanded && form && (
                   <div className="border-t border-gray-100 px-4 py-4">
-                    <div className="max-w-xs">
-                      <label className="label">Time Left Office</label>
-                      <input
-                        type="time"
-                        className="input"
-                        value={form.time_left_office}
-                        onChange={(e) =>
-                          updateForm(truck.truck_id, (f) => ({
-                            ...f,
-                            time_left_office: e.target.value,
-                          }))
-                        }
-                      />
+                    <div className="flex flex-wrap gap-4">
+                      <div className="max-w-xs">
+                        <label className="label">Time Left Office</label>
+                        <input
+                          type="time"
+                          className="input"
+                          value={form.time_left_office}
+                          onChange={(e) =>
+                            updateForm(truck.truck_id, (f) => ({
+                              ...f,
+                              time_left_office: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="max-w-xs">
+                        <label className="label">Odometer Left Office (km)</label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          className="input"
+                          placeholder="e.g. 45230"
+                          value={form.odometer_left_office}
+                          onChange={(e) =>
+                            updateForm(truck.truck_id, (f) => ({
+                              ...f,
+                              odometer_left_office: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
                     </div>
 
                     <div className="mt-4 table-scroll-container">
@@ -256,6 +295,9 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
                             <th className="py-2 pr-4">Store</th>
                             <th className="py-2 pr-4">Time In</th>
                             <th className="py-2 pr-4">Time Out</th>
+                            <th className="py-2 pr-4">Odo In (km)</th>
+                            <th className="py-2 pr-4">Odo Out (km)</th>
+                            <th className="py-2 pr-4">Remarks</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
@@ -293,6 +335,53 @@ export default function ManualDriverTimeEntry({ onSaved }: { onSaved?: () => voi
                                     updateForm(truck.truck_id, (f) => {
                                       const drops = [...f.drops];
                                       drops[idx] = { ...drops[idx], time_out: e.target.value };
+                                      return { ...f, drops };
+                                    })
+                                  }
+                                />
+                              </td>
+                              <td className="py-2 pr-4">
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  min="0"
+                                  className="input"
+                                  value={d.odometer_in}
+                                  onChange={(e) =>
+                                    updateForm(truck.truck_id, (f) => {
+                                      const drops = [...f.drops];
+                                      drops[idx] = { ...drops[idx], odometer_in: e.target.value };
+                                      return { ...f, drops };
+                                    })
+                                  }
+                                />
+                              </td>
+                              <td className="py-2 pr-4">
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  min="0"
+                                  className="input"
+                                  value={d.odometer_out}
+                                  onChange={(e) =>
+                                    updateForm(truck.truck_id, (f) => {
+                                      const drops = [...f.drops];
+                                      drops[idx] = { ...drops[idx], odometer_out: e.target.value };
+                                      return { ...f, drops };
+                                    })
+                                  }
+                                />
+                              </td>
+                              <td className="py-2 pr-4">
+                                <textarea
+                                  rows={1}
+                                  className="input min-w-[180px]"
+                                  placeholder="e.g. gate issues, contact person"
+                                  value={d.remarks}
+                                  onChange={(e) =>
+                                    updateForm(truck.truck_id, (f) => {
+                                      const drops = [...f.drops];
+                                      drops[idx] = { ...drops[idx], remarks: e.target.value };
                                       return { ...f, drops };
                                     })
                                   }

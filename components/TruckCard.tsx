@@ -18,6 +18,7 @@ import type {
   VTruckCts,
   FeeRate,
   MerchandiserSchedule,
+  StoreDeliveryReminder,
 } from "@/types/database";
 
 /** Human-readable zone label matching the fee schedule (NCR / NCR (DC) / etc). */
@@ -281,6 +282,13 @@ export default function TruckCard({
   // Master merchandiser ("diser") list for the Diser picker below -- fetched
   // once per mount since it's a shared reference table, not truck-specific.
   const [merchandiserOptions, setMerchandiserOptions] = useState<MerchandiserSchedule[]>([]);
+  // Past delivery remarks for each store appearing on this truck, keyed by
+  // the exact store_name string used to fetch it (company_name_raw /
+  // delivery_address -- same "store identity" convention used everywhere
+  // else in this file, e.g. the Diser suggestion above). Surfaced as a
+  // reminder banner per drop-group so planners/drivers can prepare before
+  // this delivery -- see get_store_delivery_reminders() (0107).
+  const [storeReminders, setStoreReminders] = useState<Record<string, StoreDeliveryReminder[]>>({});
   // Drop-group key (dropNo, or "unassigned") currently saving a Diser
   // selection, so the picker for that specific drop can show "Saving…"
   // without freezing every other drop's UI.
@@ -529,6 +537,49 @@ export default function TruckCard({
         if (data) setMerchandiserOptions(data as unknown as MerchandiserSchedule[]);
       });
   }, []);
+
+  // Store delivery reminders -- for every distinct store on THIS truck,
+  // looks up the most recent past remarks left on an earlier route plan for
+  // that same store (excluding this truck's own row), so a recurring
+  // important note (gate issues, contact person, etc.) surfaces again
+  // before this delivery. Re-fetches whenever the assigned-invoices list
+  // changes (new drop added, store swapped, etc).
+  useEffect(() => {
+    const storeNames = Array.from(
+      new Set(
+        rows
+          .map((r) => (r.invoice?.company_name_raw ?? r.delivery_address ?? "").trim())
+          .filter((v) => v !== "")
+      )
+    );
+    if (storeNames.length === 0) {
+      setStoreReminders({});
+      return;
+    }
+    let cancelled = false;
+    const supabase = createClient();
+    Promise.all(
+      storeNames.map((name) =>
+        supabase
+          .rpc("get_store_delivery_reminders", {
+            p_store_name: name,
+            p_exclude_route_plan_truck_id: truck.id,
+            p_limit: 3,
+          })
+          .then(({ data }) => [name, (data as StoreDeliveryReminder[] | null) ?? []] as const)
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      const grouped: Record<string, StoreDeliveryReminder[]> = {};
+      results.forEach(([name, reminders]) => {
+        if (reminders.length > 0) grouped[name] = reminders;
+      });
+      setStoreReminders(grouped);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [rows, truck.id]);
 
   /** Bulk-applies a Diser selection to every route_plan_invoices row sharing
    *  this drop -- the picker lives at the drop-group header, not per invoice
@@ -1684,6 +1735,36 @@ export default function TruckCard({
                     <h4 className="text-xs font-semibold uppercase text-gray-500">
                       {group.dropNo === null ? "Unassigned (no drop set)" : `Drop ${group.dropNo}`}
                     </h4>
+                    {group.rows.length > 0 &&
+                      (() => {
+                        const reminderStoreName = (
+                          group.rows[0].invoice?.company_name_raw ??
+                          group.rows[0].delivery_address ??
+                          ""
+                        ).trim();
+                        const reminders = reminderStoreName
+                          ? storeReminders[reminderStoreName] ?? []
+                          : [];
+                        if (reminders.length === 0) return null;
+                        return (
+                          <div className="mb-2 mt-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                            <p className="mb-1 font-semibold uppercase tracking-wide text-amber-700">
+                              ⚠ Reminder — past remarks for this store
+                            </p>
+                            <ul className="space-y-1">
+                              {reminders.map((r, i) => (
+                                <li key={i}>
+                                  <span className="font-medium">
+                                    {r.route_date ? new Date(r.route_date).toLocaleDateString() : "—"}
+                                  </span>
+                                  {r.plate_number ? ` · ${r.plate_number}` : ""}
+                                  {r.driver_name ? ` (${r.driver_name})` : ""}: {r.remarks}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })()}
                     {group.rows.length > 0 &&
                       (() => {
                         const firstRow = group.rows[0];

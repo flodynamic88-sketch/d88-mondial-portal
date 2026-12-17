@@ -208,11 +208,17 @@
           <label for="driverName">Driver Name</label>
           <input type="text" id="driverName" placeholder="Driver name" />
         </div>
-        <div class="field">
-          <label for="timeLeftOffice">Time Left Office</label>
-          <input type="time" id="timeLeftOffice" />
-          <div class="hint">What time did you leave the main office for this route? This is the baseline for the travel time to your first store.</div>
+        <div class="row2">
+          <div class="field">
+            <label for="timeLeftOffice">Time Left Office</label>
+            <input type="time" id="timeLeftOffice" />
+          </div>
+          <div class="field">
+            <label for="odometerLeftOffice">Odometer Left Office (km)</label>
+            <input type="number" inputmode="decimal" min="0" step="0.1" id="odometerLeftOffice" placeholder="e.g. 45230" />
+          </div>
         </div>
+        <div class="hint">What time / odometer reading did you leave the main office for this route? This is the baseline for the travel time and km to your first store.</div>
       </div>
 
       <div class="card">
@@ -241,6 +247,7 @@
         <div><span class="k">Plate Number</span><span class="v" id="rPlate"></span></div>
         <div><span class="k">Route Date</span><span class="v" id="rDate"></span></div>
         <div><span class="k">Time Left Office</span><span class="v" id="rLeftOffice"></span></div>
+        <div><span class="k">Odometer Left Office</span><span class="v" id="rOdoLeftOffice"></span></div>
       </div>
     </div>
 
@@ -248,7 +255,7 @@
       <h2>Stops</h2>
       <table class="receipt-table">
         <thead>
-          <tr><th>Drop</th><th class="t">Time In</th><th class="t">Time Out</th></tr>
+          <tr><th>Drop</th><th class="t">Time In</th><th class="t">Time Out</th><th class="t">Odo In</th><th class="t">Odo Out</th><th>Remarks</th></tr>
         </thead>
         <tbody id="rDrops"></tbody>
       </table>
@@ -333,6 +340,12 @@ function toManilaTimestamp(routeDate, timeStr) {
   return `${routeDate}T${timeStr}:00+08:00`;
 }
 
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
 function formatTimeDisplay(timeStr) {
   if (!timeStr) return "—";
   const [hh, mm] = timeStr.split(":").map(Number);
@@ -407,6 +420,7 @@ function renderRouteScreen(route) {
   el("routeHeading").textContent = `Route — ${route.plate_number || ""} (${route.route_date || ""})`;
   el("driverName").value = route.driver_name || "";
   el("timeLeftOffice").value = isoToManilaTime(route.time_left_office);
+  el("odometerLeftOffice").value = route.odometer_left_office ?? "";
 
   const list = el("dropList");
   list.innerHTML = "";
@@ -435,6 +449,20 @@ function renderRouteScreen(route) {
           <input type="time" data-drop-no="${d.drop_no}" data-field="time_out" value="${isoToManilaTime(d.time_out)}" />
         </div>
       </div>
+      <div class="row2">
+        <div class="field">
+          <label>Odometer In (km)</label>
+          <input type="number" inputmode="decimal" min="0" step="0.1" data-drop-no="${d.drop_no}" data-field="odometer_in" data-type="number" value="${d.odometer_in ?? ""}" />
+        </div>
+        <div class="field">
+          <label>Odometer Out (km)</label>
+          <input type="number" inputmode="decimal" min="0" step="0.1" data-drop-no="${d.drop_no}" data-field="odometer_out" data-type="number" value="${d.odometer_out ?? ""}" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Remarks (optional)</label>
+        <textarea rows="2" data-drop-no="${d.drop_no}" data-field="remarks" data-type="text" placeholder="e.g. gate closes 5pm, ask for Ate Liza at receiving">${d.remarks ? escapeHtml(d.remarks) : ""}</textarea>
+      </div>
     `;
     list.appendChild(card);
   });
@@ -454,14 +482,24 @@ el("timeForm").addEventListener("submit", async (e) => {
 
   const routeDate = currentRoute.route_date;
   const timeLeftOfficeVal = el("timeLeftOffice").value;
+  const odometerLeftOfficeVal = el("odometerLeftOffice").value;
   const recordedBy = el("driverName").value.trim() || null;
 
   const dropInputs = {};
-  el("dropList").querySelectorAll("input[data-drop-no]").forEach((input) => {
+  el("dropList").querySelectorAll("input[data-drop-no], textarea[data-drop-no]").forEach((input) => {
     const dropNo = input.dataset.dropNo;
     const field = input.dataset.field;
     if (!dropInputs[dropNo]) dropInputs[dropNo] = { drop_no: parseInt(dropNo, 10) };
-    dropInputs[dropNo][field] = toManilaTimestamp(routeDate, input.value);
+    // Odometer fields are plain numbers and remarks is free text -- neither
+    // should run through toManilaTimestamp(), which expects an "HH:MM"
+    // time-of-day string.
+    if (input.dataset.type === "number") {
+      dropInputs[dropNo][field] = input.value === "" ? null : parseFloat(input.value);
+    } else if (input.dataset.type === "text") {
+      dropInputs[dropNo][field] = input.value.trim() === "" ? null : input.value;
+    } else {
+      dropInputs[dropNo][field] = toManilaTimestamp(routeDate, input.value);
+    }
   });
 
   const drops = Object.values(dropInputs);
@@ -476,6 +514,7 @@ el("timeForm").addEventListener("submit", async (e) => {
       p_time_left_office: toManilaTimestamp(routeDate, timeLeftOfficeVal),
       p_recorded_by: recordedBy,
       p_drops: drops,
+      p_odometer_left_office: odometerLeftOfficeVal === "" ? null : parseFloat(odometerLeftOfficeVal),
     });
     showReceipt(result);
   } catch (err) {
@@ -492,13 +531,14 @@ function showReceipt(r) {
   el("rPlate").textContent = r.plate_number || "—";
   el("rDate").textContent = r.route_date || "—";
   el("rLeftOffice").textContent = formatTimeDisplay(isoToManilaTime(r.time_left_office));
+  el("rOdoLeftOffice").textContent = r.odometer_left_office != null ? `${r.odometer_left_office} km` : "—";
 
   const drops = (r.drops || []).slice().sort((a, b) => a.drop_no - b.drop_no);
   const tbody = el("rDrops");
   tbody.innerHTML = "";
   drops.forEach((d) => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>Drop ${d.drop_no}</td><td class="t">${formatTimeDisplay(isoToManilaTime(d.time_in))}</td><td class="t">${formatTimeDisplay(isoToManilaTime(d.time_out))}</td>`;
+    tr.innerHTML = `<td>Drop ${d.drop_no}</td><td class="t">${formatTimeDisplay(isoToManilaTime(d.time_in))}</td><td class="t">${formatTimeDisplay(isoToManilaTime(d.time_out))}</td><td class="t">${d.odometer_in ?? "—"}</td><td class="t">${d.odometer_out ?? "—"}</td><td>${d.remarks ? escapeHtml(d.remarks) : "—"}</td>`;
     tbody.appendChild(tr);
   });
 

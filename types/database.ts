@@ -184,17 +184,41 @@ export interface VRoutePlanDropTimeFull {
   plate_number: string | null;
   driver_name: string | null;
   time_left_office: string | null;
+  /** Odometer reading (km) when the truck left the main office -- baseline for this truck's first km_traveled leg (0106). */
+  odometer_left_office: number | null;
   drop_no: number;
   store_name: string | null;
   store_address: string | null;
   time_in: string | null;
   time_out: string | null;
+  /** Odometer reading (km) on arrival at this stop (0106). */
+  odometer_in: number | null;
+  /** Odometer reading (km) on departure from this stop (0106). */
+  odometer_out: number | null;
   recorded_by: string | null;
   /** Minutes spent at the store (time_out - time_in). Null if either is missing. */
   dwell_minutes: number | null;
   /** Minutes traveled to reach this stop -- from the previous drop's time_out, or from time_left_office for the first drop. Null if inputs are missing. */
   travel_minutes: number | null;
+  /** Kilometers traveled to reach this stop -- odometer_in minus the previous drop's odometer_out, or minus odometer_left_office for the first drop. Null if inputs are missing (0106). */
+  km_traveled: number | null;
+  /** Free-text remarks/notes entered by the driver or staff during this stop (0107). Surfaced on the Route Plan as a reminder next time this store appears. */
+  remarks: string | null;
   created_at: string | null;
+  updated_at: string | null;
+}
+
+/**
+ * A single past remarks entry for a store, as returned by
+ * get_store_delivery_reminders() -- used to show "reminders" on the Route
+ * Plan when a store that was delivered before appears again (0107).
+ */
+export interface StoreDeliveryReminder {
+  route_date: string;
+  plate_number: string | null;
+  driver_name: string | null;
+  drop_no: number;
+  remarks: string | null;
   updated_at: string | null;
 }
 
@@ -208,6 +232,12 @@ export interface DriverRouteDrop {
   store_address: string | null;
   time_in: string | null;
   time_out: string | null;
+  /** Odometer reading (km) on arrival at this stop (0106). */
+  odometer_in: number | null;
+  /** Odometer reading (km) on departure from this stop (0106). */
+  odometer_out: number | null;
+  /** Free-text remarks/notes for this stop (0107). */
+  remarks: string | null;
 }
 
 /**
@@ -222,6 +252,8 @@ export interface DriverRouteTruck {
   route_date: string;
   label: string | null;
   time_left_office: string | null;
+  /** Odometer reading (km) when the truck left the main office (0106). */
+  odometer_left_office: number | null;
   drops: DriverRouteDrop[];
 }
 
@@ -877,6 +909,21 @@ export interface Database {
       v_trucking_rates: { Row: TruckingRate; Relationships: [] };
       v_invoices_with_assignment: { Row: Invoice & { is_assigned: boolean }; Relationships: [] };
       v_mondial_billing_statements: { Row: VMondialBillingStatement; Relationships: [] };
+      v_route_plan_drop_times_full: { Row: VRoutePlanDropTimeFull; Relationships: [] };
+      v_store_delivery_remarks: {
+        Row: {
+          store_name: string | null;
+          store_address: string | null;
+          route_plan_truck_id: string;
+          plate_number: string | null;
+          driver_name: string | null;
+          route_date: string;
+          drop_no: number;
+          remarks: string | null;
+          updated_at: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
       generate_mondial_billing_statement: {
@@ -892,7 +939,15 @@ export interface Database {
           p_truck_id: string;
           p_time_left_office: string | null;
           p_recorded_by: string | null;
-          p_drops: { drop_no: number; time_in: string | null; time_out: string | null }[];
+          p_drops: {
+            drop_no: number;
+            time_in: string | null;
+            time_out: string | null;
+            odometer_in?: number | null;
+            odometer_out?: number | null;
+            remarks?: string | null;
+          }[];
+          p_odometer_left_office?: number | null;
         };
         Returns: {
           truck_id: string;
@@ -900,8 +955,24 @@ export interface Database {
           driver_name: string | null;
           route_date: string;
           time_left_office: string | null;
-          drops: { drop_no: number; time_in: string | null; time_out: string | null }[];
+          odometer_left_office: number | null;
+          drops: {
+            drop_no: number;
+            time_in: string | null;
+            time_out: string | null;
+            odometer_in: number | null;
+            odometer_out: number | null;
+            remarks: string | null;
+          }[];
         };
+      };
+      get_store_delivery_reminders: {
+        Args: {
+          p_store_name: string;
+          p_exclude_route_plan_truck_id?: string | null;
+          p_limit?: number;
+        };
+        Returns: StoreDeliveryReminder[];
       };
       get_flo_principal_delivery_lookup: {
         Args: { p_document_no: string };

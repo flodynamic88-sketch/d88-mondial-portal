@@ -37,13 +37,38 @@ function formatTime(iso: string | null): string {
   }).format(d);
 }
 
+function formatKm(km: number | null): string {
+  if (km === null || km === undefined || Number.isNaN(km)) return "—";
+  return `${km.toLocaleString("en-PH", { maximumFractionDigits: 1 })} km`;
+}
+
 interface TruckGroup {
   route_plan_truck_id: string;
   route_date: string;
   plate_number: string | null;
   driver_name: string | null;
   time_left_office: string | null;
+  odometer_left_office: number | null;
   drops: VRoutePlanDropTimeFull[];
+}
+
+interface DayDwellOutlier {
+  plate_number: string | null;
+  store_name: string | null;
+  drop_no: number;
+  dwell_minutes: number;
+}
+
+interface DaySummary {
+  route_date: string;
+  totalKm: number | null;
+  stopsWithKm: number;
+  avgDwell: number | null;
+  totalElapsedMinutes: number | null;
+  trucksWithElapsed: number;
+  truckCount: number;
+  stopCount: number;
+  outliers: DayDwellOutlier[];
 }
 
 export default function DriverTimeLogPage() {
@@ -95,6 +120,7 @@ export default function DriverTimeLogPage() {
           plate_number: r.plate_number,
           driver_name: r.driver_name,
           time_left_office: r.time_left_office,
+          odometer_left_office: r.odometer_left_office,
           drops: [r],
         });
       }
@@ -124,14 +150,93 @@ export default function DriverTimeLogPage() {
   const overallStats = useMemo(() => {
     const dwellValues = rows.map((r) => r.dwell_minutes).filter((v): v is number => v !== null);
     const travelValues = rows.map((r) => r.travel_minutes).filter((v): v is number => v !== null);
+    const kmValues = rows.map((r) => r.km_traveled).filter((v): v is number => v !== null);
     const avg = (vals: number[]) => (vals.length === 0 ? null : vals.reduce((a, b) => a + b, 0) / vals.length);
     return {
       stopsLogged: rows.filter((r) => r.time_in && r.time_out).length,
       avgDwell: avg(dwellValues),
       avgTravel: avg(travelValues),
       trucksCovered: groups.length,
+      totalKm: kmValues.length === 0 ? null : kmValues.reduce((a, b) => a + b, 0),
     };
   }, [rows, groups]);
+
+  // Per-day breakdown -- the range filter above can span many days, but the
+  // totals the user wants (total km used, computation behind it, average
+  // dwell time, which stops ran unusually long, total time spent delivering)
+  // only make sense scoped to a single route date, so this groups `groups`
+  // (already per-truck) by route_date and aggregates within each day.
+  const daySummaries = useMemo<DaySummary[]>(() => {
+    const byDate = new Map<string, TruckGroup[]>();
+    groups.forEach((g) => {
+      const list = byDate.get(g.route_date);
+      if (list) list.push(g);
+      else byDate.set(g.route_date, [g]);
+    });
+
+    const summaries: DaySummary[] = [];
+    byDate.forEach((dayGroups, route_date) => {
+      const allDrops = dayGroups.flatMap((g) => g.drops);
+
+      const kmValues = allDrops.map((d) => d.km_traveled).filter((v): v is number => v !== null);
+      const totalKm = kmValues.length === 0 ? null : kmValues.reduce((a, b) => a + b, 0);
+
+      const dwellValues = allDrops.map((d) => d.dwell_minutes).filter((v): v is number => v !== null);
+      const avgDwell =
+        dwellValues.length === 0 ? null : dwellValues.reduce((a, b) => a + b, 0) / dwellValues.length;
+
+      // Flag stops that ran noticeably longer than the day's own average
+      // dwell time (50% above average) so unusually slow stores stand out.
+      const outliers: DayDwellOutlier[] =
+        avgDwell === null
+          ? []
+          : allDrops
+              .filter((d) => d.dwell_minutes !== null && d.dwell_minutes > avgDwell * 1.5)
+              .map((d) => ({
+                plate_number: d.plate_number,
+                store_name: d.store_name,
+                drop_no: d.drop_no,
+                dwell_minutes: d.dwell_minutes as number,
+              }))
+              .sort((a, b) => b.dwell_minutes - a.dwell_minutes);
+
+      // Total time spent on deliveries for the day = sum, across every
+      // truck that ran that day, of (last time_out logged - time left
+      // office) -- i.e. total door-to-door delivery hours for the whole
+      // fleet that day, not just one truck's span.
+      let totalElapsedMinutes: number | null = null;
+      let trucksWithElapsed = 0;
+      dayGroups.forEach((g) => {
+        if (!g.time_left_office) return;
+        const lastOut = g.drops
+          .map((d) => d.time_out)
+          .filter((v): v is string => v !== null)
+          .sort()
+          .pop();
+        if (!lastOut) return;
+        const start = new Date(g.time_left_office).getTime();
+        const end = new Date(lastOut).getTime();
+        if (Number.isNaN(start) || Number.isNaN(end) || end < start) return;
+        totalElapsedMinutes = (totalElapsedMinutes ?? 0) + (end - start) / 60000;
+        trucksWithElapsed += 1;
+      });
+
+      summaries.push({
+        route_date,
+        totalKm,
+        stopsWithKm: kmValues.length,
+        avgDwell,
+        totalElapsedMinutes,
+        trucksWithElapsed,
+        truckCount: dayGroups.length,
+        stopCount: allDrops.length,
+        outliers,
+      });
+    });
+
+    summaries.sort((a, b) => (a.route_date < b.route_date ? 1 : -1));
+    return summaries;
+  }, [groups]);
 
   return (
     <RequireRole
@@ -157,7 +262,7 @@ export default function DriverTimeLogPage() {
 
         <ManualDriverTimeEntry onSaved={load} />
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="card">
             <p className="text-sm font-medium text-gray-500">Stops Logged</p>
             <p className="mt-2 text-3xl font-bold text-brand-700">{overallStats.stopsLogged}</p>
@@ -177,6 +282,10 @@ export default function DriverTimeLogPage() {
             <p className="mt-2 text-3xl font-bold text-blue-600">
               {formatMinutes(overallStats.avgTravel)}
             </p>
+          </div>
+          <div className="card">
+            <p className="text-sm font-medium text-gray-500">Total Odometer / KM Used</p>
+            <p className="mt-2 text-3xl font-bold text-emerald-600">{formatKm(overallStats.totalKm)}</p>
           </div>
         </div>
 
@@ -246,6 +355,9 @@ export default function DriverTimeLogPage() {
                 <div className="text-right text-xs text-gray-500">
                   <span className="font-medium text-gray-700">Time Left Office:</span>{" "}
                   {formatTime(g.time_left_office)}
+                  <br />
+                  <span className="font-medium text-gray-700">Odometer Left Office:</span>{" "}
+                  {formatKm(g.odometer_left_office)}
                 </div>
               </div>
 
@@ -259,6 +371,9 @@ export default function DriverTimeLogPage() {
                       <th className="py-2 pr-4">Time Out</th>
                       <th className="py-2 pr-4">Dwell Time</th>
                       <th className="py-2 pr-4">Travel Time (to reach here)</th>
+                      <th className="py-2 pr-4">Odo In</th>
+                      <th className="py-2 pr-4">Odo Out</th>
+                      <th className="py-2 pr-4">KM Used (to reach here)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -276,6 +391,9 @@ export default function DriverTimeLogPage() {
                           <td className="py-2 pr-4">{formatTime(d.time_out)}</td>
                           <td className="py-2 pr-4">{formatMinutes(d.dwell_minutes)}</td>
                           <td className="py-2 pr-4">{formatMinutes(d.travel_minutes)}</td>
+                          <td className="py-2 pr-4">{d.odometer_in ?? "—"}</td>
+                          <td className="py-2 pr-4">{d.odometer_out ?? "—"}</td>
+                          <td className="py-2 pr-4">{formatKm(d.km_traveled)}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -283,6 +401,84 @@ export default function DriverTimeLogPage() {
               </div>
             </div>
           ))}
+
+        {!loading && !errorMsg && daySummaries.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-base font-semibold text-gray-800">Daily Summary</h2>
+            <p className="text-xs text-gray-500">
+              Per-day totals computed from the logged time in/out and odometer readings above --
+              one card per route date covered by the filter.
+            </p>
+
+            <div className="mt-3 flex flex-col gap-4">
+              {daySummaries.map((s) => (
+                <div key={s.route_date} className="card">
+                  <p className="text-sm font-semibold text-gray-800">{s.route_date}</p>
+
+                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">Total Odometer / KM Used</p>
+                      <p className="mt-1 text-2xl font-bold text-emerald-600">{formatKm(s.totalKm)}</p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        Sum of km_traveled across {s.stopsWithKm} of {s.stopCount} logged stop
+                        {s.stopCount === 1 ? "" : "s"} ({s.truckCount} truck
+                        {s.truckCount === 1 ? "" : "s"})
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">Avg. Dwell Time / Store</p>
+                      <p className="mt-1 text-2xl font-bold text-amber-600">
+                        {formatMinutes(s.avgDwell)}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-400">Across all stores logged that day</p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">Total Delivery Time</p>
+                      <p className="mt-1 text-2xl font-bold text-blue-600">
+                        {formatMinutes(s.totalElapsedMinutes)}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        Time left office to last stop, summed across {s.trucksWithElapsed} truck
+                        {s.trucksWithElapsed === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">Stores Flagged (slow)</p>
+                      <p className="mt-1 text-2xl font-bold text-red-600">{s.outliers.length}</p>
+                      <p className="mt-1 text-xs text-gray-400">Dwell time 50%+ above the day&apos;s average</p>
+                    </div>
+                  </div>
+
+                  {s.outliers.length > 0 && (
+                    <div className="mt-4 border-t border-gray-100 pt-3">
+                      <p className="text-xs font-semibold uppercase text-gray-500">
+                        Longer-than-usual Stops
+                      </p>
+                      <ul className="mt-2 flex flex-col gap-1">
+                        {s.outliers.map((o, idx) => (
+                          <li
+                            key={idx}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-red-50 px-3 py-1.5 text-sm"
+                          >
+                            <span className="text-gray-700">
+                              <span className="font-medium text-gray-800">
+                                {o.store_name || `Drop ${o.drop_no}`}
+                              </span>{" "}
+                              <span className="text-gray-400">· {o.plate_number || "—"}</span>
+                            </span>
+                            <span className="font-semibold text-red-700">
+                              {formatMinutes(o.dwell_minutes)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </RequireRole>
   );
