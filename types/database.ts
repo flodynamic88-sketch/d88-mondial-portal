@@ -217,6 +217,32 @@ export interface VRoutePlanDropTimeFull {
 }
 
 /**
+ * One diesel price per liter per calendar day, entered by office staff on
+ * the printable Driver Time & Delivery Report (0111). Keyed by route_date
+ * directly (not route_plan_id) since a date can have multiple route_plans
+ * rows.
+ */
+export interface RouteFuelPrice {
+  route_date: string;
+  diesel_price_per_liter: number | null;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+/**
+ * Fuel efficiency (km per liter) per route_plan_trucks row, entered/adjusted
+ * by office staff on the printable Driver Time & Delivery Report (0111).
+ * Separate table from route_plan_trucks so it isn't gated by that table's
+ * ADMIN/JMD_PLANNER/LOGISTICS_OFFICER-only UPDATE policy.
+ */
+export interface RoutePlanTruckFuelEfficiency {
+  route_plan_truck_id: string;
+  km_per_liter: number | null;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+/**
  * A single past remarks entry for a store, as returned by
  * get_store_delivery_reminders() -- used to show "reminders" on the Route
  * Plan when a store that was delivered before appears again (0107).
@@ -830,6 +856,18 @@ export interface Database {
         Row: RoutePlanInvoice;
         Insert: Partial<RoutePlanInvoice>;
         Update: Partial<RoutePlanInvoice>;
+        Relationships: [];
+      };
+      route_fuel_prices: {
+        Row: RouteFuelPrice;
+        Insert: Partial<RouteFuelPrice> & { route_date: string };
+        Update: Partial<RouteFuelPrice>;
+        Relationships: [];
+      };
+      route_plan_truck_fuel_efficiency: {
+        Row: RoutePlanTruckFuelEfficiency;
+        Insert: Partial<RoutePlanTruckFuelEfficiency> & { route_plan_truck_id: string };
+        Update: Partial<RoutePlanTruckFuelEfficiency>;
         Relationships: [];
       };
       merchandiser_schedules: {

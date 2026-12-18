@@ -13,11 +13,13 @@
  *   - Fuel/gas consumption: diesel price per liter is entered once for the
  *     day (shared across trucks, since it's one pump price), fuel efficiency
  *     (km/L) is editable per truck (defaults to 4 km/L, adjust per vehicle),
- *     and liters used + cost are computed from each truck's logged km. These
- *     two inputs are intentionally NOT persisted to the database -- the
- *     price changes daily and is meant to be typed in fresh each time this
- *     report is printed, same pattern as the editable contact-number field
- *     on the per-day Delivery Itinerary print page.
+ *     and liters used + cost are computed from each truck's logged km. Both
+ *     inputs are persisted (0111_fuel_settings_persist.sql) -- diesel price
+ *     keyed by route_date (route_fuel_prices), fuel efficiency keyed by
+ *     route_plan_truck_id (route_plan_truck_fuel_efficiency) -- loaded on
+ *     page open and saved on blur, so the Monthly Driver Time & Delivery
+ *     Report can compute a fuel-cost-per-day breakdown. Still editable fresh
+ *     each time this report is printed, same as before.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -84,7 +86,8 @@ export default function PrintDriverTimeDailyReportPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Day-level gas price (shared), and per-truck fuel efficiency overrides --
-  // both print-time-only inputs, never written to the database.
+  // persisted to route_fuel_prices / route_plan_truck_fuel_efficiency (0111),
+  // seeded below and saved on blur.
   const [dieselPrice, setDieselPrice] = useState("");
   const [efficiencyOverrides, setEfficiencyOverrides] = useState<Record<string, string>>({});
 
@@ -112,6 +115,75 @@ export default function PrintDriverTimeDailyReportPage() {
       setLoading(false);
     })();
   }, [date]);
+
+  // Seed the day's diesel price from a previously saved value, if any (0111).
+  useEffect(() => {
+    if (!date) return;
+    (async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("route_fuel_prices")
+        .select("diesel_price_per_liter")
+        .eq("route_date", date)
+        .maybeSingle();
+      if (data && data.diesel_price_per_liter !== null && data.diesel_price_per_liter !== undefined) {
+        setDieselPrice(String(data.diesel_price_per_liter));
+      }
+    })();
+  }, [date]);
+
+  // Seed per-truck fuel efficiency from previously saved values, if any
+  // (0111). Runs once the truck ids for this date are known from rows.
+  useEffect(() => {
+    const truckIds = Array.from(new Set(rows.map((r) => r.route_plan_truck_id)));
+    if (truckIds.length === 0) return;
+    (async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from("route_plan_truck_fuel_efficiency")
+        .select("route_plan_truck_id, km_per_liter")
+        .in("route_plan_truck_id", truckIds);
+      if (!data || data.length === 0) return;
+      setEfficiencyOverrides((prev) => {
+        const next = { ...prev };
+        data.forEach((row) => {
+          if (
+            row.km_per_liter !== null &&
+            row.km_per_liter !== undefined &&
+            next[row.route_plan_truck_id] === undefined
+          ) {
+            next[row.route_plan_truck_id] = String(row.km_per_liter);
+          }
+        });
+        return next;
+      });
+    })();
+  }, [rows]);
+
+  // Persist the day's diesel price on blur (0111).
+  async function persistDieselPrice(value: string) {
+    if (!date) return;
+    const supabase = createClient();
+    const num = parseFloat(value);
+    await supabase
+      .from("route_fuel_prices")
+      .upsert(
+        { route_date: date, diesel_price_per_liter: Number.isFinite(num) ? num : null },
+        { onConflict: "route_date" }
+      );
+  }
+
+  // Persist a truck's fuel efficiency (km/L) on blur (0111).
+  async function persistEfficiency(truckId: string, value: string) {
+    const supabase = createClient();
+    const num = parseFloat(value);
+    await supabase
+      .from("route_plan_truck_fuel_efficiency")
+      .upsert(
+        { route_plan_truck_id: truckId, km_per_liter: Number.isFinite(num) ? num : null },
+        { onConflict: "route_plan_truck_id" }
+      );
+  }
 
   const groups = useMemo<TruckGroup[]>(() => {
     const byTruck = new Map<string, TruckGroup>();
@@ -384,6 +456,9 @@ export default function PrintDriverTimeDailyReportPage() {
                   placeholder="e.g. 60.50"
                   value={dieselPrice}
                   onChange={(e) => setDieselPrice(e.target.value)}
+                  onBlur={(e) => {
+                    void persistDieselPrice(e.target.value);
+                  }}
                 />
               </div>
             </div>
@@ -427,6 +502,9 @@ export default function PrintDriverTimeDailyReportPage() {
                               [g.route_plan_truck_id]: e.target.value,
                             }))
                           }
+                          onBlur={(e) => {
+                            void persistEfficiency(g.route_plan_truck_id, e.target.value);
+                          }}
                         />
                         <span className="hidden print:inline">{effValue} km/L</span>
                       </td>

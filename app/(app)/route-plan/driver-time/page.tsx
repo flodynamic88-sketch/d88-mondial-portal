@@ -84,6 +84,7 @@ export default function DriverTimeLogPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [monthlyReportMonth, setMonthlyReportMonth] = useState(todayStr().slice(0, 7));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -350,6 +351,27 @@ export default function DriverTimeLogPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+            </div>
+            <div className="ml-auto flex items-end gap-2">
+              <div>
+                <label className="label" htmlFor="dtlMonthlyReportMonth">
+                  Monthly Report
+                </label>
+                <input
+                  id="dtlMonthlyReportMonth"
+                  type="month"
+                  className="input"
+                  value={monthlyReportMonth}
+                  onChange={(e) => setMonthlyReportMonth(e.target.value)}
+                />
+              </div>
+              <Link
+                href={`/route-plan/driver-time/monthly/${monthlyReportMonth}`}
+                target="_blank"
+                className="btn-secondary"
+              >
+                Open Monthly Report
+              </Link>
             </div>
           </div>
         </div>
