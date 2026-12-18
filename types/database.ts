@@ -987,6 +987,7 @@ export interface Database {
           p_store_name: string;
           p_exclude_route_plan_truck_id?: string | null;
           p_limit?: number;
+          p_store_address?: string | null;
         };
         Returns: StoreDeliveryReminder[];
       };

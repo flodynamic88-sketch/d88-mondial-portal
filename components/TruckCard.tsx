@@ -538,41 +538,46 @@ export default function TruckCard({
       });
   }, []);
 
-  // Store delivery reminders -- for every distinct store on THIS truck,
-  // looks up the most recent past remarks left on an earlier route plan for
-  // that same store (excluding this truck's own row), so a recurring
-  // important note (gate issues, contact person, etc.) surfaces again
-  // before this delivery. Re-fetches whenever the assigned-invoices list
-  // changes (new drop added, store swapped, etc).
+  // Store delivery reminders -- for every distinct STORE (company name +
+  // specific delivery address/branch -- not company name alone) on THIS
+  // truck, looks up the most recent past remarks left on an earlier route
+  // plan for that exact same store (excluding this truck's own row), so a
+  // recurring important note (gate issues, contact person, etc.) surfaces
+  // again before this delivery. Keying by name+address prevents remarks left
+  // for one branch of a multi-branch company (e.g. a specific Sanford
+  // Marketing Corporation store) from leaking into reminders shown for a
+  // different branch of the same company. Re-fetches whenever the
+  // assigned-invoices list changes (new drop added, store swapped, etc).
   useEffect(() => {
-    const storeNames = Array.from(
-      new Set(
-        rows
-          .map((r) => (r.invoice?.company_name_raw ?? r.delivery_address ?? "").trim())
-          .filter((v) => v !== "")
-      )
-    );
-    if (storeNames.length === 0) {
+    const storeKeys = new Map<string, { name: string; address: string }>();
+    rows.forEach((r) => {
+      const name = (r.invoice?.company_name_raw ?? r.delivery_address ?? "").trim();
+      if (name === "") return;
+      const address = (r.delivery_address || r.invoice?.branch_address || "").trim();
+      storeKeys.set(`${name}||${address}`, { name, address });
+    });
+    if (storeKeys.size === 0) {
       setStoreReminders({});
       return;
     }
     let cancelled = false;
     const supabase = createClient();
     Promise.all(
-      storeNames.map((name) =>
+      Array.from(storeKeys.entries()).map(([key, { name, address }]) =>
         supabase
           .rpc("get_store_delivery_reminders", {
             p_store_name: name,
             p_exclude_route_plan_truck_id: truck.id,
             p_limit: 3,
+            p_store_address: address || null,
           })
-          .then(({ data }) => [name, (data as StoreDeliveryReminder[] | null) ?? []] as const)
+          .then(({ data }) => [key, (data as StoreDeliveryReminder[] | null) ?? []] as const)
       )
     ).then((results) => {
       if (cancelled) return;
       const grouped: Record<string, StoreDeliveryReminder[]> = {};
-      results.forEach(([name, reminders]) => {
-        if (reminders.length > 0) grouped[name] = reminders;
+      results.forEach(([key, reminders]) => {
+        if (reminders.length > 0) grouped[key] = reminders;
       });
       setStoreReminders(grouped);
     });
@@ -1742,8 +1747,14 @@ export default function TruckCard({
                           group.rows[0].delivery_address ??
                           ""
                         ).trim();
+                        const reminderStoreAddress = (
+                          group.rows[0].delivery_address ||
+                          group.rows[0].invoice?.branch_address ||
+                          ""
+                        ).trim();
+                        const reminderKey = `${reminderStoreName}||${reminderStoreAddress}`;
                         const reminders = reminderStoreName
-                          ? storeReminders[reminderStoreName] ?? []
+                          ? storeReminders[reminderKey] ?? []
                           : [];
                         if (reminders.length === 0) return null;
                         return (
